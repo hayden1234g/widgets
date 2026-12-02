@@ -1,0 +1,28 @@
+{
+  "colors": {
+    "card": "#E61B2033",
+    "label": "#FFAEB6CC",
+    "time": "#FFF3F5FB",
+    "sub": "#FFD4D9E8",
+    "dim": "#FF9AA3B8"
+  },
+  "size": {
+    "label": 0.07,
+    "time": 0.3,
+    "ampm": 0.38,
+    "sub": 0.07,
+    "corner": 0.11,
+    "margin_x": 0.08,
+    "fit_height": 1.5
+  },
+  "show": {
+    "label": 1,
+    "day": 1,
+    "countdown": 1
+  },
+  "text": {
+    "label": "⏰ Next alarm",
+    "none": "No alarm set"
+  },
+  "tap_url": "android-app://com.google.android.deskclock#Intent;action=android.intent.action.SHOW_ALARMS;end"
+}
