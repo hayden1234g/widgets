@@ -102,7 +102,9 @@ if __name__ == "__main__":
         {"pd": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "pd?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, head, bar],
-        [{"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
+        # tap: refresh the numbers from the relay (works on any network), then open the app
+        [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
+         {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
         jpeg(thumbnail()), features="DOWNLOAD")
     print("formulas checked:", check(preset))
     thumbnail().save(HERE / "preview.png")

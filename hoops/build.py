@@ -102,7 +102,9 @@ if __name__ == "__main__":
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, stack],
         # tap: the view-only link from the feed (works off Tailscale) unless tap_mode is "tailscale"
-        [{"type": "SINGLE_TAP", "action": "OPEN_LINK",
+        # tap: refresh the numbers from the relay (works on any network), then open the app
+        [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
+         {"type": "SINGLE_TAP", "action": "OPEN_LINK",
           "url": f'$if({st("tap_mode")}="tailscale" | {F("open")}="", {st("tap_url")}, {F("open")})$'}],
         jpeg(thumbnail()), features="DOWNLOAD")
     print("formulas checked:", check(preset))
