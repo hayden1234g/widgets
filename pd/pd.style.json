@@ -1,0 +1,40 @@
+{
+  "colors": {
+    "card": "#E61B2033",
+    "low": "#FF8A93A8",
+    "decent": "#FF4F8FB3",
+    "productive": "#FFF0A13F",
+    "great": "#FFE7CF5A",
+    "rest": "#FF9B86D6",
+    "line": "#FFD4D9E8",
+    "must": "#FFF08A8A",
+    "track": "#FF2C3246",
+    "tick": "#FFAEB6CC"
+  },
+  "size": {
+    "total": 0.25,
+    "label": 0.085,
+    "line": 0.068,
+    "must": 0.06,
+    "gap": 0.045,
+    "bar": 0.03,
+    "tick_w": 0.008,
+    "tick_h": 0.075,
+    "corner": 0.11,
+    "margin_x": 0.07,
+    "margin_top": 0.06,
+    "margin_bottom": 0.085,
+    "fit_height": 2.0
+  },
+  "show": {
+    "label": 1,
+    "line": 1,
+    "must": 1,
+    "bar": 1,
+    "ticks": 1
+  },
+  "text": {
+    "offline": "Productive Day offline"
+  },
+  "tap_url": "http://100.92.137.51:4816"
+}
