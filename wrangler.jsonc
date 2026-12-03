@@ -1,0 +1,9 @@
+// Cloudflare Workers Builds deploys this on every push to main (Worker "widget-relay").
+{
+  "name": "widget-relay",
+  "main": "relay/worker.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+}
