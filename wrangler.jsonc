@@ -1,6 +1,6 @@
-// Cloudflare Workers Builds deploys this on every push to main (Worker "widget-relay").
+// Cloudflare Workers Builds deploys this on every push to main (Worker "widgets").
 {
-  "name": "widget-relay",
+  "name": "widgets",
   "main": "relay/worker.js",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,

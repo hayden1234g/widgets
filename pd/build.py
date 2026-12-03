@@ -15,7 +15,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 from kustom import Style, unit, bind, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
 
-RELAY = "https://widget-relay.hayden1234g.workers.dev/"
+RELAY = "https://widgets.hayden1234g.workers.dev/"
 READ_KEY = (HERE.parent / "relay" / "read.key").read_text().strip()
 st = Style(HERE / "pd.style.json", "pd/pd.style.json")
 F = lambda path: f'wg(gv(pd), json, ".{path}")'
