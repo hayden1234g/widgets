@@ -2,8 +2,9 @@
 tier", any must-dos still open, and the progress bar with the Decent / Productive / Great lines.
 Tap opens Productive Day.
 
-Data: Productive Day's read-only /api/widget feed (productive-day PR #19) over Tailscale
-(http://100.92.137.51:4816), so the phone needs Tailscale on. Look and tap target are live from
+Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Productive Day's
+/api/widget every 5 min, so it works on any network (the tap still opens the app over Tailscale).
+The relay's read key is baked into the .kwgt, so the .kwgt stays out of git. Look and tap target are live from
 pd/pd.style.json on GitHub.
 Run:  python pd/build.py  -> pd/pd.kwgt
 """
@@ -14,7 +15,8 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 from kustom import Style, unit, bind, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
 
-FEED = "http://100.92.137.51:4816/api/widget"
+RELAY = "https://widget-relay.hayden1234g.workers.dev/"
+READ_KEY = (HERE.parent / "relay" / "read.key").read_text().strip()
 st = Style(HERE / "pd.style.json", "pd/pd.style.json")
 F = lambda path: f'wg(gv(pd), json, ".{path}")'
 UNIT = unit(st("size.fit_height"))
@@ -32,7 +34,7 @@ info = bind({"internal_type": "StackLayerModule", "internal_title": "Tier and ne
              "viewgroup_items": [
                  visible(st.off("label"), text(f'$if({NODATA}, {st("text.offline")}, {F("label")})$',
                                                U(st("size.label")), TIER_COLOR, "Tier"), "Tier line"),
-                 visible(f'{st.off("line")} | {NODATA}', text(f'${F("line")}$', U(st("size.line")), st.color("line"),
+                 visible(f'{st.off("line")} | {NODATA}', text(f'$if({F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", {F("line")})$', U(st("size.line")), st.color("line"),
                                                               "To next tier"), "Next line"),
                  visible(f'{st.off("must")} | {F("must")}=""', text(f'${F("must")}$', U(st("size.must")),
                                                                     st.color("must"), "Must-dos left"), "Must-do line"),
@@ -97,7 +99,7 @@ def thumbnail(w=1024, h=1024, aspect=0.5):
 if __name__ == "__main__":
     preset = write_kwgt(
         HERE / "pd.kwgt", "Productive Day", "Today's points, tier and progress bar; tap opens Productive Day",
-        {"pd": {"index": 0, "type": "TEXT", "title": "Productive Day feed", "value": FEED},
+        {"pd": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "pd?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, head, bar],
         [{"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],

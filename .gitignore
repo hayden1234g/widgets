@@ -2,3 +2,4 @@ __pycache__/
 *.key
 .key
 hoops/*.kwgt
+pd/*.kwgt

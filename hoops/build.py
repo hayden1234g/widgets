@@ -1,8 +1,9 @@
 """Hoops matchup widget (1 wide x 2 tall): this week's chance to win on top, then the 9 categories as
 colored rows (green = likely, amber = swing, red = unlikely) with the odds. Tap opens Hoops Assistant.
 
-Data: Hoops' /api/widget feed (yahoo-hoops PR #10), tailnet only, so the phone needs Tailscale on.
-Its key lives in hoops/.key (gitignored) and is baked into the .kwgt, which is also kept out of git.
+Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Hoops' /api/widget every
+5 min, so it works on any network. The relay's read key (relay/read.key, gitignored) is baked into the
+.kwgt, which is also kept out of git.
 Look and tap target are live from hoops/hoops.style.json on GitHub.
 Run:  python hoops/build.py  -> hoops/hoops.kwgt
 """
@@ -13,7 +14,8 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
 from kustom import Style, bind, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
 
-FEED = "https://homeassistant.taile46841.ts.net/api/widget?key="
+RELAY = "https://widget-relay.hayden1234g.workers.dev/"
+READ_KEY = (HERE.parent / "relay" / "read.key").read_text().strip()
 st = Style(HERE / "hoops.style.json", "hoops/hoops.style.json")
 F = lambda path: f'wg(gv(hx), json, ".{path}")'
 Wd, Ht = "si(rwidth)", "si(rheight)"
@@ -48,7 +50,8 @@ def row(i):
 win = text(f'$if({NODATA}, "–", {F("win")} + {st("text.win_suffix")})$', f'${Wd}*{st("size.win")}$',
            f'$if({F("win")} >= 50, {st("colors.win_good")}, {st("colors.win_bad")})$', "Win chance")
 sub = visible(st.off("sub"), text(
-    f'$if({NODATA}, {st("text.offline")}, {F("likely")} + " likely · " + {F("swing")} + " swing")$',
+    f'$if({NODATA}, {st("text.offline")}, {F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", '
+    f'{F("likely")} + " likely · " + {F("swing")} + " swing")$',
     f'${Wd}*{st("size.sub")}$', st.color("sub"), "Likely and swing", f"${ROW_W}$"), "Likely line")
 rows = visible(NODATA, {"internal_type": "StackLayerModule", "internal_title": "Categories",
                         "config_stacking": "VERTICAL_CENTER", "viewgroup_items": [row(i) for i in range(9)]},
@@ -92,10 +95,9 @@ def thumbnail(w=1024, h=1024, aspect=2.0):
 
 
 if __name__ == "__main__":
-    key = (HERE / ".key").read_text().strip()
     preset = write_kwgt(
         HERE / "hoops.kwgt", "Hoops matchup", "This week's 9 category odds from Hoops Assistant; tap opens it",
-        {"hx": {"index": 0, "type": "TEXT", "title": "Hoops feed (private key, don't share)", "value": FEED + key},
+        {"hx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "hoops?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, stack],
         [{"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
