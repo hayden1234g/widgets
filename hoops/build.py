@@ -48,18 +48,19 @@ def row(i):
 
 
 win = text(f'$if({NODATA}, "–", {F("win")} + {st("text.win_suffix")})$', f'${Wd}*{st("size.win")}$',
-           f'$if({F("win")} >= 50, {st("colors.win_good")}, {st("colors.win_bad")})$', "Win chance")
+           f'$if({F("win")} >= 50, {st("colors.win_good")}, {st("colors.win_bad")})$', "Win chance",
+           f"${ROW_W}$", text_align="CENTER")
 sub = visible(st.off("sub"), text(
     f'$if({NODATA}, {st("text.offline")}, {F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", '
     f'{F("likely")} + " likely · " + {F("swing")} + " swing")$',
-    f'${Wd}*{st("size.sub")}$', st.color("sub"), "Likely and swing", f"${ROW_W}$"), "Likely line")
+    f'${Wd}*{st("size.sub")}$', st.color("sub"), "Likely and swing", f"${ROW_W}$", text_align="CENTER"), "Likely line")
 rows = visible(NODATA, {"internal_type": "StackLayerModule", "internal_title": "Categories",
                         "config_stacking": "VERTICAL_CENTER", "viewgroup_items": [row(i) for i in range(9)]},
                "Categories shown")
 
 stack = bind({"internal_type": "StackLayerModule", "internal_title": "Matchup", "config_stacking": "VERTICAL_CENTER",
-              "position_anchor": "TOPCENTER", "viewgroup_items": [win, sub, rows]},
-             position_offset_y=f"${Ht}*{MT}$")
+              "position_anchor": "TOPLEFT", "viewgroup_items": [win, sub, rows]},
+             position_offset_x=f"${Wd}*{MX}$", position_offset_y=f"${Ht}*{MT}$")
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
 
@@ -100,7 +101,9 @@ if __name__ == "__main__":
         {"hx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "hoops?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, stack],
-        [{"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
+        # tap: the view-only link from the feed (works off Tailscale) unless tap_mode is "tailscale"
+        [{"type": "SINGLE_TAP", "action": "OPEN_LINK",
+          "url": f'$if({st("tap_mode")}="tailscale" | {F("open")}="", {st("tap_url")}, {F("open")})$'}],
         jpeg(thumbnail()), features="DOWNLOAD")
     print("formulas checked:", check(preset))
     thumbnail().save(HERE / "preview.png")
