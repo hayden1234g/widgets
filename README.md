@@ -11,6 +11,7 @@ GitHub's raw-file cache.
 | Widget | Shows | Style file |
 |---|---|---|
 | [alarm](alarm/) | The next alarm from any alarm app: time, day, countdown. Tap opens the Clock app's Alarms tab. | [`alarm/alarm.style.json`](alarm/alarm.style.json) |
+| [hoops](hoops/) | 1×2. This week's chance to win, then the 9 categories as colored rows (green likely, amber swing, red unlikely) with odds. Tap opens Hoops Assistant. Reads Hoops' `/api/widget` feed over Tailscale with a private key, so the `.kwgt` and `hoops/.key` are never committed. | [`hoops/hoops.style.json`](hoops/hoops.style.json) |
 
 Weather lives with its app: [hayden1234g/weather `kwgt/`](https://github.com/hayden1234g/weather/tree/main/kwgt).
 

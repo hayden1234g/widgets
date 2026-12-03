@@ -1,0 +1,36 @@
+{
+  "colors": {
+    "card": "#E61B2033",
+    "win_good": "#FF6FD39B",
+    "win_bad": "#FFF08A8A",
+    "sub": "#FF9AA3B8",
+    "good": "#B3328A5C",
+    "swing": "#B3A27A22",
+    "bad": "#B3A33B3B",
+    "name": "#FFF3F5FB",
+    "pct": "#FFF3F5FB",
+    "dim": "#FF9AA3B8"
+  },
+  "size": {
+    "win": 0.34,
+    "sub": 0.11,
+    "row_text": 0.5,
+    "row_text_max": 0.15,
+    "row_gap": 0.006,
+    "row_corner": 0.25,
+    "row_pad": 0.07,
+    "corner": 0.14,
+    "margin_x": 0.08,
+    "margin_top": 0.035,
+    "margin_bottom": 0.04
+  },
+  "show": {
+    "sub": 1,
+    "pct": 1
+  },
+  "text": {
+    "win_suffix": "%",
+    "offline": "Hoops offline"
+  },
+  "tap_url": "https://homeassistant.taile46841.ts.net"
+}
