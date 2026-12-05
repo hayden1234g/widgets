@@ -10,7 +10,7 @@ GitHub's raw-file cache.
 
 | Widget | Shows | Style file |
 |---|---|---|
-| [alarm](alarm/) | The next alarm from any alarm app: time, day, countdown. Tap opens the Clock app's Alarms tab. | [`alarm/alarm.style.json`](alarm/alarm.style.json) |
+| [alarm](alarm/) | 1×1. The next alarm from any alarm app: time, day, countdown, centered on short lines. Tap opens the Clock app's Alarms tab. | [`alarm/alarm.style.json`](alarm/alarm.style.json) |
 | [hoops](hoops/) | 1×2. This week's chance to win, then the 9 categories as colored rows (green likely, amber swing, red unlikely) with odds. Tap opens Hoops' view-only link, which works anywhere (style `tap_mode: "tailscale"` opens the full app instead). Reads the relay with a private key, so the `.kwgt` and keys are never committed. | [`hoops/hoops.style.json`](hoops/hoops.style.json) |
 | [pd](pd/) | 2×1. Today's Productive Day points in the tier color, the tier, "N to next tier", must-dos still open, and the progress bar with the tier lines. Tap opens Productive Day. Reads its `/api/widget` feed over Tailscale. | [`pd/pd.style.json`](pd/pd.style.json) |
 
@@ -34,8 +34,8 @@ folder icon in the widget's editor.
 | Key | What it does |
 |---|---|
 | `colors.*` | `#AARRGGBB`: `card`, `label`, `time`, `sub` (day + countdown), `dim` ("No alarm set") |
-| `size.*` | Fractions of the widget width (shrunk on short widgets): `label`, `time`, `ampm` (relative to time), `sub`, `corner`, `margin_x`; `fit_height` = how much height counts toward the size unit |
-| `show.*` | `1`/`0`: `label`, `day`, `countdown` |
+| `size.*` | Fractions of the widget's shorter side: `label`, `time`, `ampm` (relative to time), `sub`, `corner`, `margin_x`; `fit_height` = how much height counts toward the size unit (1 = square) |
+| `show.*` | `1`/`0`: `label`, `day`, `countdown` (each on its own line) |
 | `text.label`, `text.none` | The label above the time, and what shows when no alarm is set |
 | `tap_url` | Where a tap goes. Default opens Google Clock's Alarms tab (`android-app://com.google.android.deskclock#Intent;action=android.intent.action.SHOW_ALARMS;end`). If that ever fails, `android-app://com.google.android.deskclock` just opens Clock |
 
