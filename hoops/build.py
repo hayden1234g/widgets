@@ -22,8 +22,20 @@ Wd, Ht = "si(rwidth)", "si(rheight)"
 MX, MT, MB = st("size.margin_x"), st("size.margin_top"), st("size.margin_bottom")
 NODATA = f'{F("cats[0].name")}=""'
 
+
+def extra_text(n):  # spare line n: the feed's extraN if it sends one, else the style's text.extraN
+    return f'if({F(f"extra{n}")}="", {st(f"text.extra{n}")}, {F(f"extra{n}")})'
+
+
+def extra_hidden(n):  # off until show.extraN is 1 in the style file and there is something to say
+    return f'{st.off(f"extra{n}")} | ({extra_text(n)})=""'
+
+
+EXTRA_H = " + ".join(f'if({extra_hidden(n)}, 0, {Wd}*{st("size.extra")}*1.18)' for n in (1, 2))
+
 # Height left for the 9 rows after the margins and the header lines, split evenly.
-HEADER = f'{Wd}*{st("size.win")}*1.18 + if({st.off("sub")}, 0, {Wd}*{st("size.sub")}*1.18)'
+HEADER = (f'{Wd}*{st("size.win")}*1.18 + if({st.off("sub")}, 0, {Wd}*{st("size.sub")}*1.18) + '
+          + EXTRA_H)
 ROW_H = f'(({Ht})*(1 - {MT} - {MB}) - ({HEADER}))/9 - {Ht}*{st("size.row_gap")}'
 ROW_W = f'{Wd}*(1 - 2*{MX})'
 ROW_TXT = (f'if(({ROW_H})*{st("size.row_text")} < {Wd}*{st("size.row_text_max")}, '
@@ -54,12 +66,15 @@ sub = visible(st.off("sub"), text(
     f'$if({NODATA}, {st("text.offline")}, {F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", '
     f'{F("likely")} + " likely · " + {F("swing")} + " swing")$',
     f'${Wd}*{st("size.sub")}$', st.color("sub"), "Likely and swing", f"${ROW_W}$", text_align="CENTER"), "Likely line")
+extras = [visible(extra_hidden(n), text(f"${extra_text(n)}$", f'${Wd}*{st("size.extra")}$', st.color("extra"),
+                                       f"Spare line {n}", f"${ROW_W}$", text_align="CENTER"), f"Spare line {n} shown")
+          for n in (1, 2)]
 rows = visible(NODATA, {"internal_type": "StackLayerModule", "internal_title": "Categories",
                         "config_stacking": "VERTICAL_CENTER", "viewgroup_items": [row(i) for i in range(9)]},
                "Categories shown")
 
 stack = bind({"internal_type": "StackLayerModule", "internal_title": "Matchup", "config_stacking": "VERTICAL_CENTER",
-              "position_anchor": "TOPLEFT", "viewgroup_items": [win, sub, rows]},
+              "position_anchor": "TOPLEFT", "viewgroup_items": [win, sub, *extras, rows]},
              position_offset_x=f"${Wd}*{MX}$", position_offset_y=f"${Ht}*{MT}$")
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
@@ -101,8 +116,8 @@ if __name__ == "__main__":
         {"hx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "hoops?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, stack],
-        # tap: the view-only link from the feed (works off Tailscale) unless tap_mode is "tailscale"
-        # tap: refresh the numbers from the relay (works on any network), then open the app
+        # tap: refresh the numbers, then open the relay's read-only page (the feed's `open`, works on any
+        # network) unless the style's tap_mode is "tailscale", which opens tap_url (the full app)
         [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
          {"type": "SINGLE_TAP", "action": "OPEN_LINK",
           "url": f'$if({st("tap_mode")}="tailscale" | {F("open")}="", {st("tap_url")}, {F("open")})$'}],

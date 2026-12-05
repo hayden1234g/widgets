@@ -3,7 +3,12 @@
 // internet); phones read here.
 //
 //   POST /push/<feed>   header X-Push-Key: <push key>   body: the feed's JSON
-//   GET  /<feed>?key=<read key>                         -> the JSON + "relay_at", "relay_age_min", "stale"
+//   GET  /<feed>?key=<read key>                         -> the JSON + "relay_at", "relay_age_min", "stale",
+//                                                          "open" (the page below) and "app" (the full app)
+//   GET  /<feed>?key=<read key>&view=page               -> a small read-only page of the same snapshot
+//
+// Widget taps open the page, so they work on any network. The page links on to the full app, which
+// still needs Tailscale. The page's look lives in relay/pages.js and goes live on push to main.
 //
 // The keys are never in this public code: only their SHA-256 hashes are. The real keys live on the
 // Pi (push) and inside the widget files on the phone (read). Storage is one Durable Object, created
@@ -11,7 +16,11 @@
 
 const PUSH_HASH = "16c1b7af0db3ce434ca5f84eac9987fe83287a6f74a6b1218761e766690f2f1f";
 const READ_HASH = "cdcf95d6d785f3d54bcc19e1ff06f81f4c7cbeb5a7807e4ddd85c75ae5e4ecbf";
+import { PAGES } from "./pages.js";
+
 const FEEDS = new Set(["hoops", "pd"]);
+// Where "Open the full app" goes (Tailscale). Hoops' own link from the feed wins when it has one.
+const APP_LINKS = { hoops: "https://homeassistant.taile46841.ts.net", pd: "http://100.92.137.51:4816" };
 const STALE_MIN = 30;       // older than this and the widget can say so
 const MAX_BYTES = 20000;    // snapshots are tiny; refuse anything big
 
@@ -58,8 +67,17 @@ export default {
       if (r.status !== 200) return json({ error: "nothing pushed yet" }, 404);
       const { at, body } = await r.json();
       const age = Math.round((Date.now() - at) / 60000);
-      return json({ ...JSON.parse(body), relay_at: new Date(at).toISOString(), relay_age_min: age,
-                    stale: age > STALE_MIN });
+      const data = JSON.parse(body);
+      const page = `${url.origin}/${parts[0]}?key=${encodeURIComponent(url.searchParams.get("key"))}&view=page`;
+      const snap = { ...data, relay_at: new Date(at).toISOString(), relay_age_min: age, stale: age > STALE_MIN,
+                     open: page, app: data.open || APP_LINKS[parts[0]] };
+      if (url.searchParams.get("view") === "page") {
+        return new Response(PAGES[parts[0]](snap), {
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store",
+                     "referrer-policy": "no-referrer", "x-robots-tag": "noindex" },
+        });
+      }
+      return json(snap);
     }
 
     return json({ error: "not found" }, 404);

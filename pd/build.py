@@ -3,7 +3,7 @@ tier", any must-dos still open, and the progress bar with the Decent / Productiv
 Tap opens Productive Day.
 
 Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Productive Day's
-/api/widget every 5 min, so it works on any network (the tap still opens the app over Tailscale).
+/api/widget every 5 min, so it works on any network (a tap opens the relay's read-only page, also from anywhere).
 The relay's read key is baked into the .kwgt, so the .kwgt stays out of git. Look and tap target are live from
 pd/pd.style.json on GitHub.
 Run:  python pd/build.py  -> pd/pd.kwgt
@@ -29,6 +29,16 @@ TIER_COLOR = (f'$if({T}="decent", {st("colors.decent")}, {T}="productive", {st("
               f'{T}="great", {st("colors.great")}, {T}="rest", {st("colors.rest")}, {st("colors.low")})$')
 BAR_W = f"{Wd}*(1 - 2*{MX})"
 
+
+def extra_text(n):  # spare line n: the feed's extraN if it sends one, else the style's text.extraN
+    return f'if({F(f"extra{n}")}="", {st(f"text.extra{n}")}, {F(f"extra{n}")})'
+
+
+def extra(n):  # off until show.extraN is 1 in the style file and there is something to say
+    return visible(f'{st.off(f"extra{n}")} | ({extra_text(n)})=""',
+                   text(f"${extra_text(n)}$", U(st("size.extra")), st.color("extra"), f"Spare line {n}"),
+                   f"Spare line {n} shown")
+
 total = text(f'$if({NODATA}, "–", {F("total")})$', U(st("size.total")), TIER_COLOR, "Points")
 info = bind({"internal_type": "StackLayerModule", "internal_title": "Tier and next", "config_stacking": "VERTICAL_LEFT",
              "viewgroup_items": [
@@ -38,6 +48,7 @@ info = bind({"internal_type": "StackLayerModule", "internal_title": "Tier and ne
                                                               "To next tier"), "Next line"),
                  visible(f'{st.off("must")} | {F("must")}=""', text(f'${F("must")}$', U(st("size.must")),
                                                                     st.color("must"), "Must-dos left"), "Must-do line"),
+                 extra(1), extra(2),
              ]}, position_padding_left=U(st("size.gap")))
 head = bind({"internal_type": "StackLayerModule", "internal_title": "Score", "config_stacking": "HORIZONTAL_CENTER",
              "position_anchor": "TOPLEFT", "viewgroup_items": [total, info]},
@@ -102,9 +113,11 @@ if __name__ == "__main__":
         {"pd": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "pd?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, head, bar],
-        # tap: refresh the numbers from the relay (works on any network), then open the app
+        # tap: refresh the numbers, then open the relay's read-only page (the feed's `open`, works on any
+        # network) unless the style's tap_mode is "tailscale", which opens tap_url (the full app)
         [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
-         {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
+         {"type": "SINGLE_TAP", "action": "OPEN_LINK",
+          "url": f'$if({st("tap_mode")}="tailscale" | {F("open")}="", {st("tap_url")}, {F("open")})$'}],
         jpeg(thumbnail()), features="DOWNLOAD")
     print("formulas checked:", check(preset))
     thumbnail().save(HERE / "preview.png")
