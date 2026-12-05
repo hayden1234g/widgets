@@ -7,13 +7,13 @@
     "dim": "#FF9AA3B8"
   },
   "size": {
-    "label": 0.07,
-    "time": 0.3,
+    "label": 0.11,
+    "time": 0.25,
     "ampm": 0.38,
-    "sub": 0.07,
-    "corner": 0.11,
+    "sub": 0.12,
+    "corner": 0.2,
     "margin_x": 0.08,
-    "fit_height": 1.5
+    "fit_height": 1.0
   },
   "show": {
     "label": 1,
@@ -21,7 +21,7 @@
     "countdown": 1
   },
   "text": {
-    "label": "⏰ Next alarm",
+    "label": "⏰ Alarm",
     "none": "No alarm set"
   },
   "tap_url": "android-app://com.google.android.deskclock#Intent;action=android.intent.action.SHOW_ALARMS;end"
