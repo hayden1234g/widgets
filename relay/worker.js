@@ -71,8 +71,11 @@ export default {
       return json({ ok: true });
     }
 
-    if (req.method === "GET" && parts[0] === "img" && parts.length === 2 && IMAGES.has(parts[1])) {
-      if (await sha256(url.searchParams.get("key") || "") !== READ_HASH) return json({ error: "bad key" }, 403);
+    // GET /img/<image>?key=<read key>, or /img/<image>/<read key>/<anything>.png: the key in the path, for
+    // image loaders (KWGT) that drop or mangle a query string
+    if (req.method === "GET" && parts[0] === "img" && (parts.length === 2 || parts.length === 4) && IMAGES.has(parts[1])) {
+      const key = parts.length === 4 ? decodeURIComponent(parts[2]) : (url.searchParams.get("key") || "");
+      if (await sha256(key) !== READ_HASH) return json({ error: "bad key" }, 403);
       const r = await store.fetch(`https://store/img/${parts[1]}`);
       return r.status === 200 ? r : json({ error: "nothing pushed yet" }, 404);
     }

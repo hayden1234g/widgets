@@ -30,54 +30,96 @@ NOPIC = f'{st.off("pic")} | {F("pic")}=""'
 STATE_COLOR = (f'$if({S}="running" | {S}="prepare" | {S}="slicing" | {S}="init", {st("colors.printing")}, '
                f'{S}="pause", {st("colors.paused")}, {S}="finish", {st("colors.done")}, '
                f'{S}="failed", {st("colors.failed")}, {st("colors.idle")})$')
-# The layout is drawn in a 2x1-shaped band (BH tall) centred in the widget, so a taller widget (2x2) keeps the
-# picture, text and bar together instead of a huge picture squeezing the text.
-BH = f'if({Ht} < ({UNIT})/{st("size.fit_height")}, {Ht}, ({UNIT})/{st("size.fit_height")})'
+SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
+FH = st("size.fit_height")
+# Two layouts. Wide (2x1-shaped): picture left, text and bar to its right. Tall (about 2x2 and taller): picture
+# top left with the big % and state beside it, then the job, time and layer across the full width, bar at the bottom.
+TALL = f'{Ht} > ({UNIT})/{FH}*1.4'
+WIDE_ONLY, TALL_ONLY = TALL, f'({TALL})=0'     # "hidden when" conditions
+
+
+def picture(size, title, anchor):
+    # The key sits in the path (img/bambu/<key>/) and the picture version is the file name, so the address
+    # has no query string; plain text between formulas, not +.
+    return visible(NOPIC, bind({
+        "internal_type": "BitmapModule", "internal_title": "Picture", "bitmap_mode": "BITMAP",
+        "bitmap_scale_mode": "CENTER_FIT", "bitmap_width": 100, "bitmap_height": 100, "position_anchor": anchor},
+        bitmap_bitmap=f'$gv(bi)$p${F("pic_v")}$.png', bitmap_width=f"${size}$", bitmap_height=f"${size}$"),
+        title, position_anchor=anchor)
+
+
+def job_text(w, sz):
+    return text(f'$if({NODATA}, {st("text.offline")}, {F("task")}="", {st("text.no_job")}, {F("task")})$',
+                U(sz("task")), st.color("task"), "Job name", f"${w}$")
+
+
+def pct_text(sz):
+    return visible(f'({SHOWS_PCT})=0', text(f'${F("pct")} + "%"$', U(sz("pct")), STATE_COLOR, "Percent"), "Percent shown")
+
+
+def state_text(w, sz):
+    return text(f'${F("label")}$', U(sz("label")), STATE_COLOR, "State", f"${w}$")
+
+
+def detail_lines(w, sz):
+    line = text(f'$if({F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", {F("line")})$',
+                U(sz("line")), st.color("line"), "Time left", f"${w}$")
+    error = text(f'${F("error")}$', U(sz("extra")), st.color("error"), "Error", f"${w}$")
+    layer = text(f'${F("layer")}$', U(sz("extra")), st.color("dim"), "Layer", f"${w}$")
+    return [visible(f'{NODATA} | {F("line")}=""', line, "Time line"),
+            visible(f'{F("error")}=""', error, "Error line"),
+            visible(f'{st.off("layer")} | {F("error")}!="" | {F("layer")}=""', layer, "Layer line")]
+
+
+def bar_at(x, w, y_from_bottom):
+    b = visible(f'{st.off("bar")} | ({SHOWS_PCT})=0', {
+        "internal_type": "OverlapLayerModule", "internal_title": "Bar", "position_anchor": "BOTTOMLEFT",
+        "viewgroup_items": [
+            rect("Track", f"${w}$", U(st("size.bar")), U(f'{st("size.bar")}/2'), st.color("track"),
+                 position_anchor="CENTERLEFT"),
+            rect("Fill", f'$({w})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), STATE_COLOR,
+                 position_anchor="CENTERLEFT"),
+        ]}, "Bar shown", position_anchor="BOTTOMLEFT")
+    return bind(b, position_offset_x=f"${x}$", position_offset_y=f"${y_from_bottom}$")
+
+
+def stack(title, items, x, y):
+    return bind({"internal_type": "StackLayerModule", "internal_title": title, "config_stacking": "VERTICAL_LEFT",
+                 "position_anchor": "TOPLEFT", "viewgroup_items": items}, position_offset_x=f"${x}$",
+                position_offset_y=f"${y}$")
+
+
+# --- wide: everything in a 2x1-shaped band (BH tall), centred
+ws = lambda k: st("size." + k)
+BH = f'if({Ht} < ({UNIT})/{FH}, {Ht}, ({UNIT})/{FH})'
 Y0 = f'(({Ht}) - ({BH}))/2'
 PIC = f'({BH})*{st("size.pic")}'
-# Text and bar start right of the picture (or at the margin when there's none) and run to the right margin.
 X = f'{Wd}*{MX} + if({NOPIC}, 0, {PIC} + {UNIT}*{st("size.gap")})'
 TW = f'{Wd}*(1 - {MX}) - ({X})'
-SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
+w_pic = bind(picture(PIC, "Picture shown", "CENTERLEFT"), position_offset_x=f"${Wd}*{MX}$")
+w_status = bind({"internal_type": "StackLayerModule", "internal_title": "Percent and state",
+                 "config_stacking": "HORIZONTAL_BOTTOM", "viewgroup_items": [
+                     bind(pct_text(ws), position_padding_right=U(st("size.gap"))), state_text(TW, ws)]})
+w_info = stack("Job", [job_text(TW, ws), visible(NODATA, w_status, "State line"), *detail_lines(TW, ws)],
+               X, f'{Y0} + ({BH})*{st("size.margin_top")}')
+w_bar = bar_at(X, TW, f'{Y0} + ({BH})*{st("size.margin_bottom")}')
+wide = visible(WIDE_ONLY, {"internal_type": "OverlapLayerModule", "internal_title": "Wide layout",
+                           "viewgroup_items": [w_pic, w_info, w_bar]}, "Wide (2x1)")
 
-pic = visible(NOPIC, bind({
-    "internal_type": "BitmapModule", "internal_title": "Picture", "bitmap_mode": "BITMAP",
-    "bitmap_scale_mode": "CENTER_FIT", "bitmap_width": 100, "bitmap_height": 100, "position_anchor": "CENTERLEFT"},
-    # plain text between two formulas (not +, which KWGT mangled); ?v= changes with each new picture, so KWGT fetches it again instead of showing its cached copy
-    bitmap_bitmap=f'$gv(bi)$&v=${F("pic_v")}$', bitmap_width=f"${PIC}$", bitmap_height=f"${PIC}$"),
-    "Picture shown", position_anchor="CENTERLEFT")
-pic = bind(pic, position_offset_x=f"${Wd}*{MX}$")
-
-task = text(f'$if({NODATA}, {st("text.offline")}, {F("task")}="", {st("text.no_job")}, {F("task")})$',
-            U(st("size.task")), st.color("task"), "Job name", f"${TW}$")
-status = bind({"internal_type": "StackLayerModule", "internal_title": "Percent and state",
-               "config_stacking": "HORIZONTAL_BOTTOM", "viewgroup_items": [
-                   visible(f'({SHOWS_PCT})=0', bind(text(f'${F("pct")} + "%"$', U(st("size.pct")), STATE_COLOR, "Percent"),
-                                                  position_padding_right=U(st("size.gap"))), "Percent shown"),
-                   text(f'${F("label")}$', U(st("size.label")), STATE_COLOR, "State", f"${TW}$"),
-               ]})
-line = text(f'$if({F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", {F("line")})$',
-            U(st("size.line")), st.color("line"), "Time left", f"${TW}$")
-error = text(f'${F("error")}$', U(st("size.extra")), st.color("error"), "Error", f"${TW}$")
-layer = text(f'${F("layer")}$', U(st("size.extra")), st.color("dim"), "Layer", f"${TW}$")
-info = bind({"internal_type": "StackLayerModule", "internal_title": "Job", "config_stacking": "VERTICAL_LEFT",
-             "position_anchor": "TOPLEFT", "viewgroup_items": [
-                 task,
-                 visible(NODATA, status, "State line"),
-                 visible(f'{NODATA} | {F("line")}=""', line, "Time line"),
-                 visible(f'{F("error")}=""', error, "Error line"),
-                 visible(f'{st.off("layer")} | {F("error")}!="" | {F("layer")}=""', layer, "Layer line"),
-             ]}, position_offset_x=f"${X}$", position_offset_y=f'${Y0} + ({BH})*{st("size.margin_top")}$')
-
-bar = visible(f'{st.off("bar")} | ({SHOWS_PCT})=0', {
-    "internal_type": "OverlapLayerModule", "internal_title": "Bar", "position_anchor": "BOTTOMLEFT",
-    "viewgroup_items": [
-        rect("Track", f"${TW}$", U(st("size.bar")), U(f'{st("size.bar")}/2'), st.color("track"),
-             position_anchor="CENTERLEFT"),
-        rect("Fill", f'$({TW})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), STATE_COLOR,
-             position_anchor="CENTERLEFT"),
-    ]}, "Bar shown", position_anchor="BOTTOMLEFT")
-bar = bind(bar, position_offset_x=f"${X}$", position_offset_y=f'${Y0} + ({BH})*{st("size.margin_bottom")}$')
+# --- tall
+ts = lambda k: st("tall." + k)
+TM = f'{Ht}*{st("tall.margin_top")}'
+TP = f'if({Ht}*{st("tall.pic")} < {Wd}*{st("tall.pic_max_w")}, {Ht}*{st("tall.pic")}, {Wd}*{st("tall.pic_max_w")})'
+TX = f'{Wd}*{MX} + if({NOPIC}, 0, {TP} + {UNIT}*{st("size.gap")})'
+TTW = f'{Wd}*(1 - {MX}) - ({TX})'
+FW = f'{Wd}*(1 - 2*{MX})'
+t_pic = bind(picture(TP, "Picture shown", "TOPLEFT"), position_offset_x=f"${Wd}*{MX}$", position_offset_y=f"${TM}$")
+t_side = stack("Percent and state", [pct_text(ts), visible(NODATA, state_text(TTW, ts), "State shown")], TX, TM)
+t_info = stack("Job", [job_text(FW, ts), *detail_lines(FW, ts)], f'{Wd}*{MX}',
+               f'{TM} + if({NOPIC}, ({UNIT})*{st("tall.no_pic_gap")}, {TP}) + ({UNIT})*{st("size.gap")}')
+t_bar = bar_at(f'{Wd}*{MX}', FW, f'{Ht}*{st("tall.margin_bottom")}')
+tall = visible(TALL_ONLY, {"internal_type": "OverlapLayerModule", "internal_title": "Tall layout",
+                           "viewgroup_items": [t_pic, t_side, t_info, t_bar]}, "Tall (2x2)")
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
 
@@ -128,9 +170,9 @@ if __name__ == "__main__":
     preset = write_kwgt(
         HERE / "bambu.kwgt", "Bambu printer", "Print job, progress, time left and errors; tap opens Bambu Handy",
         {"bx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "bambu?key=" + READ_KEY},
-         "bi": {"index": 1, "type": "TEXT", "title": "Relay picture (private key, don't share)", "value": RELAY + "img/bambu?key=" + READ_KEY},
+         "bi": {"index": 1, "type": "TEXT", "title": "Relay picture (private key, don't share)", "value": RELAY + "img/bambu/" + READ_KEY + "/"},
          "st": {"index": 2, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
-        [card, pic, info, bar],
+        [card, wide, tall],
         # tap: refresh the numbers from the relay (works on any network), then open Bambu Handy
         [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
          {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
