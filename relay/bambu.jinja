@@ -1,0 +1,73 @@
+{#- Bambu printer feed for the widget relay. push.sh sends this to Home Assistant's /api/template, which
+    renders it with the Bambu Lab integration's (ha-bambulab) entities and returns the feed JSON.
+    Entities are found by their English names, whatever the printer is called.
+    Keep it free of double quotes and backslashes: push.sh wraps it in JSON without escaping. -#}
+{%- set ns = namespace(p='', s='', rt='', et='', tn='', cl='', tl='', stg='', pe='', hms='', cov='', snap='') -%}
+{%- for e in integration_entities('bambu_lab') -%}
+  {%- if e.startswith('sensor.') and e.endswith('_print_progress') -%}{%- set ns.p = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_print_status') -%}{%- set ns.s = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_remaining_time') -%}{%- set ns.rt = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_end_time') -%}{%- set ns.et = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_task_name') -%}{%- set ns.tn = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_current_layer') -%}{%- set ns.cl = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_total_layer_count') -%}{%- set ns.tl = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_current_stage') -%}{%- set ns.stg = e -%}
+  {%- elif e.startswith('binary_sensor.') and e.endswith('_print_error') -%}{%- set ns.pe = e -%}
+  {%- elif e.startswith('binary_sensor.') and e.endswith('_hms_errors') -%}{%- set ns.hms = e -%}
+  {%- elif e.startswith('image.') and e.endswith('_cover_image') -%}{%- set ns.cov = e -%}
+  {%- elif e.startswith('image.') and e.endswith('_print_snapshot') -%}{%- set ns.snap = e -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- set bad = ['unknown', 'unavailable', 'none', ''] -%}
+{%- macro clock(t) -%}
+  {%- set t = as_local(t) -%}
+  {{- t.strftime('%-I:%M %p') if t.date() == now().date() else t.strftime('%a %-I:%M %p') -}}
+{%- endmacro -%}
+
+{%- set st = states(ns.s) if ns.s else 'missing' -%}
+{%- set active = st in ['running', 'prepare', 'pause', 'slicing', 'init'] -%}
+{%- set labels = {'running': 'Printing', 'prepare': 'Preparing', 'pause': 'Paused', 'finish': 'Finished',
+                  'failed': 'Failed', 'idle': 'Idle', 'offline': 'Offline', 'slicing': 'Slicing', 'init': 'Starting',
+                  'missing': 'No printer in Home Assistant'} -%}
+{%- set label = labels.get(st, st | replace('_', ' ') | capitalize) -%}
+{%- set pct = states(ns.p) | int(0) if active or st in ['finish', 'failed'] else 0 -%}
+{%- set pct = 100 if st == 'finish' else pct -%}
+
+{#- Time left: the sensor's unit is hours by default, minutes if changed in HA. -#}
+{%- set rv = states(ns.rt) | float(0) -%}
+{%- set unit = state_attr(ns.rt, 'unit_of_measurement') or 'min' -%}
+{%- set mins = (rv * 60 if unit == 'h' else rv * 1440 if unit == 'd' else rv / 60 if unit == 's' else rv) | round(0) | int -%}
+{%- set left = '' if not active or mins <= 0 else
+               (mins // 60) ~ 'h ' ~ '%02d' | format(mins % 60) ~ 'm' if mins >= 60 else mins ~ 'm' -%}
+{%- set et = as_datetime(states(ns.et)) if ns.et and states(ns.et) not in bad else none -%}
+{%- set eta = clock(et) if active and et and mins > 0 else '' -%}
+
+{%- set stage = state_translated(ns.stg) if ns.stg and states(ns.stg) not in bad else '' -%}
+{%- set cl = states(ns.cl) | int(0) -%}
+{%- set tl = states(ns.tl) | int(0) -%}
+{%- set layer = 'Layer ' ~ cl ~ ' of ' ~ tl if active and tl > 0 else '' -%}
+{%- set task = states(ns.tn) if ns.tn and states(ns.tn) not in bad else '' -%}
+
+{%- set err = '' -%}
+{%- if ns.pe and is_state(ns.pe, 'on') -%}{%- set err = state_attr(ns.pe, 'error') or 'Print error' -%}
+{%- elif ns.hms and is_state(ns.hms, 'on') -%}{%- set err = state_attr(ns.hms, '1-Error') or 'Printer needs attention' -%}
+{%- endif -%}
+{%- set ended = clock(states[ns.s].last_changed) if ns.s and st in ['finish', 'failed'] else '' -%}
+
+{%- set line = left ~ ' left · ' ~ eta if st == 'running' and eta
+          else stage if st in ['running', 'prepare', 'slicing', 'init'] and stage
+          else 'Paused' ~ (' · ' ~ left ~ ' left' if left else '') if st == 'pause'
+          else 'Done ' ~ ended if st == 'finish'
+          else 'Stopped ' ~ ended if st == 'failed'
+          else 'Printer offline' if st == 'offline'
+          else 'Add the Bambu Lab integration' if st == 'missing'
+          else label -%}
+
+{#- Picture: the camera still once a print has ended (if the camera works), else the job's plate preview. -#}
+{%- set use_snap = ns.snap and states(ns.snap) not in bad and st in ['finish', 'failed'] -%}
+{%- set pic = ns.snap if use_snap else ns.cov if ns.cov and states(ns.cov) not in bad else '' -%}
+
+{{- {'state': st, 'label': label, 'active': active, 'task': task, 'pct': pct, 'left': left, 'eta': eta,
+     'stage': stage, 'layer': layer, 'line': line, 'error': err, 'ended': ended,
+     'pic': pic, 'pic_v': ((states(pic) | as_timestamp(0) | int) if pic else 0) | string,
+     'pi_at': now().isoformat()} | to_json -}}

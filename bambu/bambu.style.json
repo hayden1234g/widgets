@@ -1,0 +1,40 @@
+{
+  "colors": {
+    "card": "#E61B2033",
+    "printing": "#FF5FB4F0",
+    "paused": "#FFF0A13F",
+    "done": "#FF6FD39B",
+    "failed": "#FFF08A8A",
+    "idle": "#FF9AA3B8",
+    "task": "#FFF3F5FB",
+    "line": "#FFD4D9E8",
+    "error": "#FFF08A8A",
+    "dim": "#FF9AA3B8",
+    "track": "#FF2C3246"
+  },
+  "size": {
+    "task": 0.055,
+    "pct": 0.11,
+    "label": 0.055,
+    "line": 0.045,
+    "extra": 0.04,
+    "gap": 0.03,
+    "pic": 0.62,
+    "bar": 0.03,
+    "corner": 0.11,
+    "margin_x": 0.06,
+    "margin_top": 0.06,
+    "margin_bottom": 0.085,
+    "fit_height": 2.0
+  },
+  "show": {
+    "pic": 1,
+    "layer": 1,
+    "bar": 1
+  },
+  "text": {
+    "offline": "Printer feed offline",
+    "no_job": "No print job"
+  },
+  "tap_url": "android-app://bbl.intl.bambulab.com"
+}
