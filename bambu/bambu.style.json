@@ -12,23 +12,7 @@
     "dim": "#FF9AA3B8",
     "track": "#FF2C3246"
   },
-  "size": {
-    "task": 0.055,
-    "pct": 0.11,
-    "label": 0.055,
-    "line": 0.045,
-    "extra": 0.04,
-    "gap": 0.03,
-    "pic": 0.62,
-    "bar": 0.03,
-    "corner": 0.11,
-    "margin_x": 0.06,
-    "margin_top": 0.06,
-    "margin_bottom": 0.085,
-    "fit_height": 2.0
-  },
   "show": {
-    "pic": 1,
     "layer": 1,
     "bar": 1
   },
@@ -37,16 +21,17 @@
     "no_job": "No print job"
   },
   "tap_url": "android-app://bbl.intl.bambulab.com",
-  "tall": {
-    "pct": 0.17,
-    "label": 0.07,
-    "task": 0.07,
-    "line": 0.055,
-    "extra": 0.05,
-    "pic": 0.45,
-    "pic_max_w": 0.46,
-    "margin_top": 0.08,
+  "layout": {
+    "task": 0.09,
+    "pct": 0.22,
+    "label": 0.08,
+    "line": 0.062,
+    "extra": 0.058,
+    "gap": 0.03,
+    "bar": 0.035,
+    "corner": 0.11,
+    "margin_x": 0.08,
     "margin_bottom": 0.09,
-    "no_pic_gap": 0.3
+    "lift": 0.05
   }
 }
