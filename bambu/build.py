@@ -43,8 +43,8 @@ SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
 pic = visible(NOPIC, bind({
     "internal_type": "BitmapModule", "internal_title": "Picture", "bitmap_mode": "BITMAP",
     "bitmap_scale_mode": "CENTER_FIT", "bitmap_width": 100, "bitmap_height": 100, "position_anchor": "CENTERLEFT"},
-    # ?v= changes with each new picture, so KWGT fetches it again instead of showing its cached copy
-    bitmap_bitmap=f'$gv(bi) + "&v=" + {F("pic_v")}$', bitmap_width=f"${PIC}$", bitmap_height=f"${PIC}$"),
+    # plain text between two formulas (not +, which KWGT mangled); ?v= changes with each new picture, so KWGT fetches it again instead of showing its cached copy
+    bitmap_bitmap=f'$gv(bi)$&v=${F("pic_v")}$', bitmap_width=f"${PIC}$", bitmap_height=f"${PIC}$"),
     "Picture shown", position_anchor="CENTERLEFT")
 pic = bind(pic, position_offset_x=f"${Wd}*{MX}$")
 
