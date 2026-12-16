@@ -30,7 +30,11 @@ NOPIC = f'{st.off("pic")} | {F("pic")}=""'
 STATE_COLOR = (f'$if({S}="running" | {S}="prepare" | {S}="slicing" | {S}="init", {st("colors.printing")}, '
                f'{S}="pause", {st("colors.paused")}, {S}="finish", {st("colors.done")}, '
                f'{S}="failed", {st("colors.failed")}, {st("colors.idle")})$')
-PIC = f'{Ht}*{st("size.pic")}'
+# The layout is drawn in a 2x1-shaped band (BH tall) centred in the widget, so a taller widget (2x2) keeps the
+# picture, text and bar together instead of a huge picture squeezing the text.
+BH = f'if({Ht} < ({UNIT})/{st("size.fit_height")}, {Ht}, ({UNIT})/{st("size.fit_height")})'
+Y0 = f'(({Ht}) - ({BH}))/2'
+PIC = f'({BH})*{st("size.pic")}'
 # Text and bar start right of the picture (or at the margin when there's none) and run to the right margin.
 X = f'{Wd}*{MX} + if({NOPIC}, 0, {PIC} + {UNIT}*{st("size.gap")})'
 TW = f'{Wd}*(1 - {MX}) - ({X})'
@@ -63,7 +67,7 @@ info = bind({"internal_type": "StackLayerModule", "internal_title": "Job", "conf
                  visible(f'{NODATA} | {F("line")}=""', line, "Time line"),
                  visible(f'{F("error")}=""', error, "Error line"),
                  visible(f'{st.off("layer")} | {F("error")}!="" | {F("layer")}=""', layer, "Layer line"),
-             ]}, position_offset_x=f"${X}$", position_offset_y=f'${Ht}*{st("size.margin_top")}$')
+             ]}, position_offset_x=f"${X}$", position_offset_y=f'${Y0} + ({BH})*{st("size.margin_top")}$')
 
 bar = visible(f'{st.off("bar")} | ({SHOWS_PCT})=0', {
     "internal_type": "OverlapLayerModule", "internal_title": "Bar", "position_anchor": "BOTTOMLEFT",
@@ -73,7 +77,7 @@ bar = visible(f'{st.off("bar")} | ({SHOWS_PCT})=0', {
         rect("Fill", f'$({TW})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), STATE_COLOR,
              position_anchor="CENTERLEFT"),
     ]}, "Bar shown", position_anchor="BOTTOMLEFT")
-bar = bind(bar, position_offset_x=f"${X}$", position_offset_y=f'${Ht}*{st("size.margin_bottom")}$')
+bar = bind(bar, position_offset_x=f"${X}$", position_offset_y=f'${Y0} + ({BH})*{st("size.margin_bottom")}$')
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
 
@@ -97,6 +101,8 @@ def thumbnail(w=1024, h=1024, aspect=0.5):
     x0, y0 = (w - cw) / 2, (h - ch) / 2
     u = min(cw, ch * s["fit_height"])
     d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=cw * s["corner"], fill=rgb(c["card"]))
+    bh = min(ch, u / s["fit_height"])        # the 2x1-shaped band the layout lives in
+    y0, ch = y0 + (ch - bh) / 2, bh
     p = ch * s["pic"]
     px, py = x0 + cw * s["margin_x"], y0 + (ch - p) / 2
     d.rounded_rectangle([px, py, px + p, py + p], radius=p * 0.08, fill="#3a4157")   # stand-in for the plate picture
