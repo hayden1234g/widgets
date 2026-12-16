@@ -65,6 +65,9 @@ try {
   assert.equal(img.status, 200); assert.equal(img.headers.get("content-type"), "image/png");
   assert.deepEqual(Buffer.from(await img.arrayBuffer()), PNG);
   assert.equal((await call("/img/bambu?key=nope")).status, 403);
+  const img2 = await call("/img/bambu/read-test/1797444000.png");
+  assert.equal(img2.status, 200); assert.deepEqual(Buffer.from(await img2.arrayBuffer()), PNG);
+  assert.equal((await call("/img/bambu/nope/1.png")).status, 403);
   assert.equal((await call("/push-img/bambu", { method: "POST", headers: { "x-push-key": "x", "content-type": "image/png" }, body: PNG })).status, 403);
   assert.equal((await call("/push-img/bambu", { method: "POST", headers: { "x-push-key": "push-test", "content-type": "text/html" }, body: "<b>" })).status, 415);
   assert.equal((await call("/push-img/hoops", { method: "POST", headers: { "x-push-key": "push-test", "content-type": "image/png" }, body: PNG })).status, 404);

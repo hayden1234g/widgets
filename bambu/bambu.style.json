@@ -36,5 +36,17 @@
     "offline": "Printer feed offline",
     "no_job": "No print job"
   },
-  "tap_url": "android-app://bbl.intl.bambulab.com"
+  "tap_url": "android-app://bbl.intl.bambulab.com",
+  "tall": {
+    "pct": 0.17,
+    "label": 0.07,
+    "task": 0.07,
+    "line": 0.055,
+    "extra": 0.05,
+    "pic": 0.45,
+    "pic_max_w": 0.46,
+    "margin_top": 0.08,
+    "margin_bottom": 0.09,
+    "no_pic_gap": 0.3
+  }
 }
