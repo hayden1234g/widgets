@@ -1,0 +1,134 @@
+"""Bambu printer widget (2 wide x 1 tall): the job's picture on the left (plate preview while printing,
+the camera still once it ends if the camera works), then the job name, the % and state in the state
+color, "1h 23m left · 3:23 PM" (or "Done 2:14 PM", "Printer offline"), the printer's error or the
+layer, and a progress bar. Tap refreshes, then opens Bambu Handy.
+
+Data: the widget relay (relay/worker.js on Cloudflare). The Pi asks Home Assistant's Bambu Lab
+integration for the printer every 5 min (relay/push.sh renders relay/bambu.jinja) and pushes the feed and
+the picture, so it works on any network. The relay's read key is baked into the .kwgt, so the .kwgt
+stays out of git. Look and tap target are live from bambu/bambu.style.json on GitHub.
+Run:  python bambu/build.py  -> bambu/bambu.kwgt
+"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent))
+from kustom import Style, unit, bind, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
+
+RELAY = "https://widgets.hayden1234g.workers.dev/"
+READ_KEY = (HERE.parent / "relay" / "read.key").read_text().strip()
+st = Style(HERE / "bambu.style.json", "bambu/bambu.style.json")
+F = lambda path: f'wg(gv(bx), json, ".{path}")'
+UNIT = unit(st("size.fit_height"))
+U = lambda e: f"${UNIT}*({e})$"
+Wd, Ht = "si(rwidth)", "si(rheight)"
+MX = st("size.margin_x")
+NODATA = f'{F("state")}=""'
+S = F("state")
+NOPIC = f'{st.off("pic")} | {F("pic")}=""'
+STATE_COLOR = (f'$if({S}="running" | {S}="prepare" | {S}="slicing" | {S}="init", {st("colors.printing")}, '
+               f'{S}="pause", {st("colors.paused")}, {S}="finish", {st("colors.done")}, '
+               f'{S}="failed", {st("colors.failed")}, {st("colors.idle")})$')
+PIC = f'{Ht}*{st("size.pic")}'
+# Text and bar start right of the picture (or at the margin when there's none) and run to the right margin.
+X = f'{Wd}*{MX} + if({NOPIC}, 0, {PIC} + {UNIT}*{st("size.gap")})'
+TW = f'{Wd}*(1 - {MX}) - ({X})'
+SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
+
+pic = visible(NOPIC, bind({
+    "internal_type": "BitmapModule", "internal_title": "Picture", "bitmap_mode": "BITMAP",
+    "bitmap_scale_mode": "CENTER_FIT", "bitmap_width": 100, "bitmap_height": 100, "position_anchor": "CENTERLEFT"},
+    # ?v= changes with each new picture, so KWGT fetches it again instead of showing its cached copy
+    bitmap_bitmap=f'$gv(bi) + "&v=" + {F("pic_v")}$', bitmap_width=f"${PIC}$", bitmap_height=f"${PIC}$"),
+    "Picture shown", position_anchor="CENTERLEFT")
+pic = bind(pic, position_offset_x=f"${Wd}*{MX}$")
+
+task = text(f'$if({NODATA}, {st("text.offline")}, {F("task")}="", {st("text.no_job")}, {F("task")})$',
+            U(st("size.task")), st.color("task"), "Job name", f"${TW}$")
+status = bind({"internal_type": "StackLayerModule", "internal_title": "Percent and state",
+               "config_stacking": "HORIZONTAL_BOTTOM", "viewgroup_items": [
+                   visible(f'({SHOWS_PCT})=0', bind(text(f'${F("pct")} + "%"$', U(st("size.pct")), STATE_COLOR, "Percent"),
+                                                  position_padding_right=U(st("size.gap"))), "Percent shown"),
+                   text(f'${F("label")}$', U(st("size.label")), STATE_COLOR, "State", f"${TW}$"),
+               ]})
+line = text(f'$if({F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", {F("line")})$',
+            U(st("size.line")), st.color("line"), "Time left", f"${TW}$")
+error = text(f'${F("error")}$', U(st("size.extra")), st.color("error"), "Error", f"${TW}$")
+layer = text(f'${F("layer")}$', U(st("size.extra")), st.color("dim"), "Layer", f"${TW}$")
+info = bind({"internal_type": "StackLayerModule", "internal_title": "Job", "config_stacking": "VERTICAL_LEFT",
+             "position_anchor": "TOPLEFT", "viewgroup_items": [
+                 task,
+                 visible(NODATA, status, "State line"),
+                 visible(f'{NODATA} | {F("line")}=""', line, "Time line"),
+                 visible(f'{F("error")}=""', error, "Error line"),
+                 visible(f'{st.off("layer")} | {F("error")}!="" | {F("layer")}=""', layer, "Layer line"),
+             ]}, position_offset_x=f"${X}$", position_offset_y=f'${Ht}*{st("size.margin_top")}$')
+
+bar = visible(f'{st.off("bar")} | ({SHOWS_PCT})=0', {
+    "internal_type": "OverlapLayerModule", "internal_title": "Bar", "position_anchor": "BOTTOMLEFT",
+    "viewgroup_items": [
+        rect("Track", f"${TW}$", U(st("size.bar")), U(f'{st("size.bar")}/2'), st.color("track"),
+             position_anchor="CENTERLEFT"),
+        rect("Fill", f'$({TW})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), STATE_COLOR,
+             position_anchor="CENTERLEFT"),
+    ]}, "Bar shown", position_anchor="BOTTOMLEFT")
+bar = bind(bar, position_offset_x=f"${X}$", position_offset_y=f'${Ht}*{st("size.margin_bottom")}$')
+card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
+
+
+def thumbnail(w=1024, h=1024, aspect=0.5):
+    from PIL import Image, ImageDraw, ImageFont
+    c, s = st.get("colors"), st.get("size")
+    rgb = lambda v: "#" + v[3:]
+
+    def font(px):
+        for name in ("arial.ttf", "DejaVuSans.ttf"):
+            try:
+                return ImageFont.truetype(name, int(px))
+            except OSError:
+                pass
+        return ImageFont.load_default()
+
+    img = Image.new("RGB", (w, h), "#2f3542")
+    d = ImageDraw.Draw(img)
+    cw = w * 0.94
+    ch = cw * aspect
+    x0, y0 = (w - cw) / 2, (h - ch) / 2
+    u = min(cw, ch * s["fit_height"])
+    d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=cw * s["corner"], fill=rgb(c["card"]))
+    p = ch * s["pic"]
+    px, py = x0 + cw * s["margin_x"], y0 + (ch - p) / 2
+    d.rounded_rectangle([px, py, px + p, py + p], radius=p * 0.08, fill="#3a4157")   # stand-in for the plate picture
+    d.polygon([(px + p * .3, py + p * .72), (px + p * .5, py + p * .28), (px + p * .7, py + p * .72)], fill=rgb(c["printing"]))
+    x = px + p + u * s["gap"]
+    y = y0 + ch * s["margin_top"]
+    col = rgb(c["printing"])
+    d.text((x, y), "Benchy", fill=rgb(c["task"]), font=font(u * s["task"])); y += u * s["task"] * 1.2
+    d.text((x, y), "42%", fill=col, font=font(u * s["pct"]))
+    lx = x + d.textlength("42%", font=font(u * s["pct"])) + u * s["gap"]
+    d.text((lx, y + u * (s["pct"] - s["label"]) * 0.8), "Printing", fill=col, font=font(u * s["label"]))
+    y += u * s["pct"] * 1.15
+    d.text((x, y), "1h 23m left · 3:23 PM", fill=rgb(c["line"]), font=font(u * s["line"])); y += u * s["line"] * 1.2
+    d.text((x, y), "Layer 120 of 300", fill=rgb(c["dim"]), font=font(u * s["extra"]))
+    bw, bh = x0 + cw * (1 - s["margin_x"]) - x, u * s["bar"]
+    by = y0 + ch - ch * s["margin_bottom"] - bh
+    d.rounded_rectangle([x, by, x + bw, by + bh], radius=bh / 2, fill=rgb(c["track"]))
+    d.rounded_rectangle([x, by, x + bw * 0.42, by + bh], radius=bh / 2, fill=col)
+    return img
+
+
+if __name__ == "__main__":
+    preset = write_kwgt(
+        HERE / "bambu.kwgt", "Bambu printer", "Print job, progress, time left and errors; tap opens Bambu Handy",
+        {"bx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "bambu?key=" + READ_KEY},
+         "bi": {"index": 1, "type": "TEXT", "title": "Relay picture (private key, don't share)", "value": RELAY + "img/bambu?key=" + READ_KEY},
+         "st": {"index": 2, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
+        [card, pic, info, bar],
+        # tap: refresh the numbers from the relay (works on any network), then open Bambu Handy
+        [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
+         {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
+        jpeg(thumbnail()), features="DOWNLOAD")
+    print("formulas checked:", check(preset))
+    thumbnail().save(HERE / "preview.png")
+    print("wrote", HERE / "bambu.kwgt")

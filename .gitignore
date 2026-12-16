@@ -3,3 +3,4 @@ __pycache__/
 .key
 hoops/*.kwgt
 pd/*.kwgt
+bambu/*.kwgt

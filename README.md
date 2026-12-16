@@ -11,6 +11,7 @@ GitHub's raw-file cache.
 | Widget | Shows | Style file |
 |---|---|---|
 | [alarm](alarm/) | 1×1. The next alarm from any alarm app: time, day, countdown, centered on short lines. Tap opens the Clock app's Alarms tab. | [`alarm/alarm.style.json`](alarm/alarm.style.json) |
+| [bambu](bambu/) | 2×1. The Bambu printer's job: picture (plate preview, or the camera still once a print ends), job name, % and state in the state color, time left and finish time, then the printer's error or the layer, and a progress bar. Tap opens Bambu Handy. Reads the relay with the private key. | [`bambu/bambu.style.json`](bambu/bambu.style.json) |
 | [hoops](hoops/) | 1×2. This week's chance to win, then the 9 categories as colored rows (green likely, amber swing, red unlikely) with odds. Tap opens Hoops' view-only link, which works anywhere (style `tap_mode: "tailscale"` opens the full app instead). Reads the relay with a private key, so the `.kwgt` and keys are never committed. | [`hoops/hoops.style.json`](hoops/hoops.style.json) |
 | [pd](pd/) | 2×1. Today's Productive Day points in the tier color, the tier, "N to next tier", must-dos still open, and the progress bar with the tier lines. Tap opens Productive Day. Reads its `/api/widget` feed over Tailscale. | [`pd/pd.style.json`](pd/pd.style.json) |
 
@@ -40,3 +41,29 @@ folder icon in the widget's editor.
 | `tap_url` | Where a tap goes. Default opens Google Clock's Alarms tab (`android-app://com.google.android.deskclock#Intent;action=android.intent.action.SHOW_ALARMS;end`). If that ever fails, `android-app://com.google.android.deskclock` just opens Clock |
 
 Android doesn't let widgets list or toggle another app's alarms, so the widget shows the next one only.
+
+## bambu: where the data comes from
+
+Home Assistant's Bambu Lab integration ([ha-bambulab](https://github.com/greghesp/ha-bambulab), from HACS;
+Bambu account login works, LAN mode isn't needed) holds the printer's state. Every 5 minutes `relay/push.sh`
+on the Pi sends `relay/bambu.jinja` to Home Assistant's `/api/template`, which turns those entities into the
+feed (`state`, `label`, `task`, `pct`, `left`, `eta`, `line`, `error`, `layer`, `pic`, …), pushes it to
+`/push/bambu`, and pushes the picture to `/push-img/bambu` when it changes. The widget reads `/bambu` and
+`/img/bambu` with the read key. Entities are found by their English names, so the printer's name doesn't matter.
+
+Pi setup: put `bambu.jinja` next to `push.sh` in the `widget-relay` container and give it `HA_TOKEN` (a
+long-lived token from your Home Assistant profile page) and, if Home Assistant isn't on the same host,
+`HA_URL`. Without `HA_TOKEN` the Bambu push is skipped. Offline check: `node relay/test-bambu.mjs`.
+
+The picture is the job's plate preview from Bambu's cloud. Once a print ends it switches to the
+integration's *Print snapshot* (a camera still) if that entity works and its interval is set above 0.
+
+## bambu style keys
+
+| Key | What it does |
+|---|---|
+| `colors.*` | `#AARRGGBB`: `card`; state colors `printing`, `paused`, `done`, `failed`, `idle` (also offline); `task`, `line`, `error`, `dim` (layer), `track` (bar) |
+| `size.*` | Fractions of the widget's width: `task`, `pct`, `label`, `line`, `extra` (error/layer), `gap`, `bar`, `corner`; `pic` = picture size as a fraction of the height; margins `margin_x`, `margin_top`, `margin_bottom` |
+| `show.*` | `1`/`0`: `pic`, `layer`, `bar` |
+| `text.offline`, `text.no_job` | Shown when there's no feed, or no job name |
+| `tap_url` | Where a tap goes. Default opens Bambu Handy (`android-app://bbl.intl.bambulab.com`) |
