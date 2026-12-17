@@ -66,4 +66,4 @@ integration's *Print snapshot* (a camera still) if that entity works and its int
 | `size.*` | Fractions of the widget's width: `task`, `pct`, `label`, `line`, `extra` (error/layer), `gap`, `bar`, `corner`; `pic` = picture size as a fraction of the height; margins `margin_x`, `margin_top`, `margin_bottom` |
 | `show.*` | `1`/`0`: `pic`, `layer`, `bar` |
 | `text.offline`, `text.no_job` | Shown when there's no feed, or no job name |
-| `tap_url` | Where a tap goes. Default opens Bambu Handy (`android-app://bbl.intl.bambulab.com`) |
+| `tap_url` | Where a tap goes. Default opens Bambu Handy with a launcher intent (`android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`); the bare `android-app://bbl.intl.bambulab.com` did nothing on tap |
