@@ -13,11 +13,11 @@
     "track": "#FF2C3246"
   },
   "size": {
-    "task": 0.055,
-    "pct": 0.11,
-    "label": 0.055,
-    "line": 0.045,
-    "extra": 0.04,
+    "task": 0.064,
+    "pct": 0.13,
+    "label": 0.064,
+    "line": 0.053,
+    "extra": 0.047,
     "gap": 0.03,
     "pic": 0.62,
     "bar": 0.03,
@@ -28,7 +28,7 @@
     "fit_height": 2.0
   },
   "show": {
-    "pic": 1,
+    "pic": 0,
     "layer": 1,
     "bar": 1
   },

@@ -147,9 +147,11 @@ def thumbnail(w=1024, h=1024, aspect=0.5):
     y0, ch = y0 + (ch - bh) / 2, bh
     p = ch * s["pic"]
     px, py = x0 + cw * s["margin_x"], y0 + (ch - p) / 2
-    d.rounded_rectangle([px, py, px + p, py + p], radius=p * 0.08, fill="#3a4157")   # stand-in for the plate picture
-    d.polygon([(px + p * .3, py + p * .72), (px + p * .5, py + p * .28), (px + p * .7, py + p * .72)], fill=rgb(c["printing"]))
-    x = px + p + u * s["gap"]
+    x = px
+    if st.get("show.pic"):
+        d.rounded_rectangle([px, py, px + p, py + p], radius=p * 0.08, fill="#3a4157")   # stand-in for the plate picture
+        d.polygon([(px + p * .3, py + p * .72), (px + p * .5, py + p * .28), (px + p * .7, py + p * .72)], fill=rgb(c["printing"]))
+        x = px + p + u * s["gap"]
     y = y0 + ch * s["margin_top"]
     col = rgb(c["printing"])
     d.text((x, y), "Benchy", fill=rgb(c["task"]), font=font(u * s["task"])); y += u * s["task"] * 1.2
