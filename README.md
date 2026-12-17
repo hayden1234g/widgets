@@ -45,7 +45,7 @@ Android doesn't let widgets list or toggle another app's alarms, so the widget s
 ## bambu: where the data comes from
 
 Home Assistant's Bambu Lab integration ([ha-bambulab](https://github.com/greghesp/ha-bambulab), from HACS;
-Bambu account login works, LAN mode isn't needed) holds the printer's state. Every 5 minutes `relay/push.sh`
+Bambu account login works, LAN mode isn't needed) holds the printer's state. Every minute (`BAMBU_INTERVAL`, default 60 s; the other feeds stay at 5 minutes) `relay/push.sh`
 on the Pi sends `relay/bambu.jinja` to Home Assistant's `/api/template`, which turns those entities into the
 feed (`state`, `label`, `task`, `pct`, `left`, `eta`, `line`, `error`, `layer`, `pic`, …), pushes it to
 `/push/bambu`, and pushes the picture to `/push-img/bambu` when it changes. The widget reads `/bambu` and
@@ -64,6 +64,6 @@ integration's *Print snapshot* (a camera still) if that entity works and its int
 |---|---|
 | `colors.*` | `#AARRGGBB`: `card`; state colors `printing`, `paused`, `done`, `failed`, `idle` (also offline); `task`, `line`, `error`, `dim` (layer), `track` (bar) |
 | `size.*` | Fractions of the widget's width: `task`, `pct`, `label`, `line`, `extra` (error/layer), `gap`, `bar`, `corner`; `pic` = picture size as a fraction of the height; margins `margin_x`, `margin_top`, `margin_bottom` |
-| `show.*` | `1`/`0`: `pic`, `layer`, `bar` |
-| `text.offline`, `text.no_job` | Shown when there's no feed, or no job name |
+| `show.*` | `1`/`0`: `pic`, `layer`, `bar`, `updated` ("Updated 1:42 PM" top right: when the Pi last read the printer), `filament` (bar in the filament's color while printing) |
+| `text.offline`, `text.no_job`, `text.updated` | Shown when there's no feed, or no job name |
 | `tap_url` | Where a tap goes. Default opens Bambu Handy with a launcher intent (`android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`); the bare `android-app://bbl.intl.bambulab.com` did nothing on tap |

@@ -30,6 +30,8 @@ NOPIC = f'{st.off("pic")} | {F("pic")}=""'
 STATE_COLOR = (f'$if({S}="running" | {S}="prepare" | {S}="slicing" | {S}="init", {st("colors.printing")}, '
                f'{S}="pause", {st("colors.paused")}, {S}="finish", {st("colors.done")}, '
                f'{S}="failed", {st("colors.failed")}, {st("colors.idle")})$')
+# The bar is the filament's color while printing (feed `fil`), else the state color.
+BAR_COLOR = f'$if({st.off("filament")} | {F("fil")}="", {STATE_COLOR[1:-1]}, {F("fil")})$'
 SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
 FH = st("size.fit_height")
 # Two layouts. Wide (2x1-shaped): picture left, text and bar to its right. Tall (about 2x2 and taller): picture
@@ -77,7 +79,7 @@ def bar_at(x, w, y_from_bottom):
         "viewgroup_items": [
             rect("Track", f"${w}$", U(st("size.bar")), U(f'{st("size.bar")}/2'), st.color("track"),
                  position_anchor="CENTERLEFT"),
-            rect("Fill", f'$({w})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), STATE_COLOR,
+            rect("Fill", f'$({w})*{F("pct")}/100$', U(st("size.bar")), U(f'{st("size.bar")}/2'), BAR_COLOR,
                  position_anchor="CENTERLEFT"),
         ]}, "Bar shown", position_anchor="BOTTOMLEFT")
     return bind(b, position_offset_x=f"${x}$", position_offset_y=f"${y_from_bottom}$")
@@ -100,7 +102,13 @@ w_pic = bind(picture(PIC, "Picture shown", "CENTERLEFT"), position_offset_x=f"${
 w_status = bind({"internal_type": "StackLayerModule", "internal_title": "Percent and state",
                  "config_stacking": "HORIZONTAL_BOTTOM", "viewgroup_items": [
                      bind(pct_text(ws), position_padding_right=U(st("size.gap"))), state_text(TW, ws)]})
-w_info = stack("Job", [job_text(TW, ws), visible(NODATA, w_status, "State line"), *detail_lines(TW, ws)],
+# Top row: job name, and "Updated 1:42 PM" (when the Pi last read the printer) on the right.
+w_upd = visible(f'{st.off("updated")} | {NODATA}',
+                text(f'${st("text.updated")} + {F("upd")}$', U(ws("upd")), st.color("dim"), "Updated",
+                     f"$({TW})*0.38$", text_align="RIGHT"), "Updated shown")
+w_top = {"internal_type": "StackLayerModule", "internal_title": "Job and updated", "config_stacking": "HORIZONTAL_BOTTOM",
+         "viewgroup_items": [job_text(f"if({st.off('updated')}, {TW}, ({TW})*0.62)", ws), w_upd]}
+w_info = stack("Job", [w_top, visible(NODATA, w_status, "State line"), *detail_lines(TW, ws)],
                X, f'{Y0} + ({BH})*{st("size.margin_top")}')
 w_bar = bar_at(X, TW, f'{Y0} + ({BH})*{st("size.margin_bottom")}')
 wide = visible(WIDE_ONLY, {"internal_type": "OverlapLayerModule", "internal_title": "Wide layout",
@@ -154,7 +162,11 @@ def thumbnail(w=1024, h=1024, aspect=0.5):
         x = px + p + u * s["gap"]
     y = y0 + ch * s["margin_top"]
     col = rgb(c["printing"])
-    d.text((x, y), "Benchy", fill=rgb(c["task"]), font=font(u * s["task"])); y += u * s["task"] * 1.2
+    d.text((x, y), "Benchy", fill=rgb(c["task"]), font=font(u * s["task"]))
+    if st.get("show.updated"):
+        d.text((x0 + cw * (1 - s["margin_x"]), y + u * (s["task"] - s["upd"]) * 0.9), "Updated 1:42 PM", anchor="ra",
+               fill=rgb(c["dim"]), font=font(u * s["upd"]))
+    y += u * s["task"] * 1.2
     d.text((x, y), "42%", fill=col, font=font(u * s["pct"]))
     lx = x + d.textlength("42%", font=font(u * s["pct"])) + u * s["gap"]
     d.text((lx, y + u * (s["pct"] - s["label"]) * 0.8), "Printing", fill=col, font=font(u * s["label"]))
@@ -164,7 +176,7 @@ def thumbnail(w=1024, h=1024, aspect=0.5):
     bw, bh = x0 + cw * (1 - s["margin_x"]) - x, u * s["bar"]
     by = y0 + ch - ch * s["margin_bottom"] - bh
     d.rounded_rectangle([x, by, x + bw, by + bh], radius=bh / 2, fill=rgb(c["track"]))
-    d.rounded_rectangle([x, by, x + bw * 0.42, by + bh], radius=bh / 2, fill=col)
+    d.rounded_rectangle([x, by, x + bw * 0.42, by + bh], radius=bh / 2, fill="#E8742A" if st.get("show.filament") else col)
     return img
 
 
