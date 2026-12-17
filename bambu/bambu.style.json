@@ -13,28 +13,32 @@
     "track": "#FF2C3246"
   },
   "size": {
-    "task": 0.064,
-    "pct": 0.13,
-    "label": 0.064,
-    "line": 0.053,
-    "extra": 0.047,
+    "task": 0.075,
+    "pct": 0.14,
+    "label": 0.072,
+    "line": 0.062,
+    "extra": 0.055,
     "gap": 0.03,
     "pic": 0.62,
     "bar": 0.03,
     "corner": 0.11,
     "margin_x": 0.06,
     "margin_top": 0.06,
-    "margin_bottom": 0.085,
-    "fit_height": 2.0
+    "margin_bottom": 0.06,
+    "fit_height": 2.0,
+    "upd": 0.045
   },
   "show": {
     "pic": 0,
     "layer": 1,
-    "bar": 1
+    "bar": 1,
+    "updated": 1,
+    "filament": 1
   },
   "text": {
     "offline": "Printer feed offline",
-    "no_job": "No print job"
+    "no_job": "No print job",
+    "updated": "Updated "
   },
   "tap_url": "android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end",
   "tall": {

@@ -2,9 +2,11 @@
 # Runs on corral-pi in the `widget-relay` container (host network). Every INTERVAL seconds it reads
 # each app's widget feed locally and pushes it to the Cloudflare relay. Outbound only.
 # Env: RELAY_URL, PUSH_KEY, HOOPS_KEY, INTERVAL (default 300), ONCE=1 to push once and stop (tests).
+# BAMBU_INTERVAL (default 60): the printer feed goes up this often; the other feeds every INTERVAL.
 # Bambu printer (optional, skipped until HA_TOKEN is set): HA_TOKEN = a Home Assistant long-lived access
 # token, HA_URL (default http://127.0.0.1:8123), BAMBU_TEMPLATE (default bambu.jinja next to this script).
 INTERVAL=${INTERVAL:-300}
+BAMBU_INTERVAL=${BAMBU_INTERVAL:-60}
 HA_URL=${HA_URL:-http://127.0.0.1:8123}
 BAMBU_TEMPLATE=${BAMBU_TEMPLATE:-$(dirname "$0")/bambu.jinja}
 LAST_PIC=""
@@ -42,10 +44,16 @@ push_bambu() {
     || log "bambu: picture push failed"
 }
 
+next_all=0
 while true; do
-  push hoops "http://127.0.0.1:4810/api/widget?key=$HOOPS_KEY"
-  push pd "http://127.0.0.1:4816/api/widget"
+  now=$(date +%s)
+  if [ "$now" -ge "$next_all" ]; then
+    push hoops "http://127.0.0.1:4810/api/widget?key=$HOOPS_KEY"
+    push pd "http://127.0.0.1:4816/api/widget"
+    next_all=$((now + INTERVAL))
+  fi
   push_bambu
   [ -n "$ONCE" ] && break
-  sleep "$INTERVAL"
+  # without a Home Assistant token there's no printer feed, so keep the old 5-minute pace
+  [ -n "$HA_TOKEN" ] && sleep "$BAMBU_INTERVAL" || sleep "$INTERVAL"
 done

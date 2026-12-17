@@ -2,7 +2,7 @@
     renders it with the Bambu Lab integration's (ha-bambulab) entities and returns the feed JSON.
     Entities are found by their English names, whatever the printer is called.
     Keep it free of double quotes and backslashes: push.sh wraps it in JSON without escaping. -#}
-{%- set ns = namespace(p='', s='', rt='', et='', tn='', cl='', tl='', stg='', pe='', hms='', cov='', snap='') -%}
+{%- set ns = namespace(p='', s='', rt='', et='', tn='', cl='', tl='', stg='', pe='', hms='', cov='', snap='', at='', fil='') -%}
 {%- for e in integration_entities('bambu_lab') -%}
   {%- if e.startswith('sensor.') and e.endswith('_print_progress') -%}{%- set ns.p = e -%}
   {%- elif e.startswith('sensor.') and e.endswith('_print_status') -%}{%- set ns.s = e -%}
@@ -16,6 +16,8 @@
   {%- elif e.startswith('binary_sensor.') and e.endswith('_hms_errors') -%}{%- set ns.hms = e -%}
   {%- elif e.startswith('image.') and e.endswith('_cover_image') -%}{%- set ns.cov = e -%}
   {%- elif e.startswith('image.') and e.endswith('_print_snapshot') -%}{%- set ns.snap = e -%}
+  {%- elif e.startswith('sensor.') and e.endswith('_active_tray') -%}{%- set ns.at = e -%}
+  {%- elif e.startswith('sensor.') and not ns.fil and state_attr(e, 'active') == true and state_attr(e, 'color') -%}{%- set ns.fil = e -%}
   {%- endif -%}
 {%- endfor -%}
 {%- set bad = ['unknown', 'unavailable', 'none', ''] -%}
@@ -52,6 +54,17 @@
 {%- if ns.pe and is_state(ns.pe, 'on') -%}{%- set err = state_attr(ns.pe, 'error') or 'Print error' -%}
 {%- elif ns.hms and is_state(ns.hms, 'on') -%}{%- set err = state_attr(ns.hms, '1-Error') or 'Printer needs attention' -%}
 {%- endif -%}
+{#- Filament in use: the Active tray sensor (AMS), else whichever spool or tray says it's active (the A1's
+    external spool). Bambu gives #RRGGBBAA; KWGT wants #AARRGGBB. Very dark filament gets lifted to grey so
+    the bar still shows on the dark card. Only while printing. -#}
+{%- set fe = ns.at if ns.at and states(ns.at) not in bad + ['none'] and state_attr(ns.at, 'color') else ns.fil -%}
+{%- set c = (state_attr(fe, 'color') or '') if fe and active else '' -%}
+{%- set fil = '' -%}
+{%- if c | length >= 7 -%}
+  {%- set r = c[1:3] | int(0, 16) -%}{%- set g = c[3:5] | int(0, 16) -%}{%- set b = c[5:7] | int(0, 16) -%}
+  {%- set fil = '#FF' ~ c[1:7] | upper if (r * 0.3 + g * 0.59 + b * 0.11) > 40 else '#FF6B7280' -%}
+{%- endif -%}
+{%- set fil_name = (state_attr(fe, 'name') or '') if fil else '' -%}
 {%- set ended = clock(states[ns.s].last_changed) if ns.s and st in ['finish', 'failed'] else '' -%}
 
 {%- set line = left ~ ' left · ' ~ eta if st == 'running' and eta
@@ -70,4 +83,5 @@
 {{- {'state': st, 'label': label, 'active': active, 'task': task, 'pct': pct, 'left': left, 'eta': eta,
      'stage': stage, 'layer': layer, 'line': line, 'error': err, 'ended': ended,
      'pic': pic, 'pic_v': ((states(pic) | as_timestamp(0) | int) if pic else 0) | string,
+     'fil': fil, 'fil_name': fil_name, 'upd': now().strftime('%-I:%M %p'),
      'pi_at': now().isoformat()} | to_json -}}
