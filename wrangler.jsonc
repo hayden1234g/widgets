@@ -5,5 +5,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
+  // Durable Object classes, declared (Cloudflare's "exports"; replaced the old "migrations" list, which
+  // Cloudflare's builds began re-applying and refusing in Dec 2026). Store already exists; it is kept as is.
+  "exports": { "Store": { "type": "durable-object", "storage": "sqlite" } }
 }
