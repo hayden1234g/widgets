@@ -7,5 +7,10 @@
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
   // Durable Object classes, declared (Cloudflare's "exports"; replaced the old "migrations" list, which
   // Cloudflare's builds began re-applying and refusing in Dec 2026). Store already exists; it is kept as is.
-  "exports": { "Store": { "type": "durable-object", "storage": "sqlite" } }
+  // SyncStore: storage left behind by a failed Dec 2026 deploy, never used (Roundnet sync lives in Store
+  // under rn/ keys). Cloudflare asked for this "deleted" entry to retire it.
+  "exports": {
+    "Store": { "type": "durable-object", "storage": "sqlite" },
+    "SyncStore": { "type": "durable-object", "state": "deleted" }
+  }
 }
