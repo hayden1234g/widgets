@@ -67,3 +67,13 @@ integration's *Print snapshot* (a camera still) if that entity works and its int
 | `show.*` | `1`/`0`: `pic`, `layer`, `bar`, `updated` ("Updated 1:42 PM" top right: when the Pi last read the printer), `filament` (bar in the filament's color while printing) |
 | `text.offline`, `text.no_job`, `text.updated` | Shown when there's no feed, or no job name |
 | `tap_url` | Where a tap goes. Default opens Bambu Handy with a launcher intent (`android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`); the bare `android-app://bbl.intl.bambulab.com` did nothing on tap |
+
+## Roundnet sync (same Worker, separate storage)
+
+`relay/worker.js` also serves sync for Nathan's Roundnet Ranking Report (https://roundweb.github.io/roundnet-rankings/)
+at `https://widgets.hayden1234g.workers.dev/roundnet/blob`, in place of jsonblob.com. Same calls jsonblob took:
+`POST /roundnet/blob` makes a link (201 + `Location`), `GET`/`PUT /roundnet/blob/<id>` read and save it. The id
+(32 random hex characters) is the only key, so the link is private. Each link is its own Durable Object (`SyncStore`,
+migration `v2`), apart from the relay's feeds and keys. Writes are accepted only from the Roundnet page's origin and
+must be the page's own JSON (`app: "roundnets-rankings"`, under 1 MB). Old jsonblob links become `jb<old id>` and are
+copied over by the first device that opens one.

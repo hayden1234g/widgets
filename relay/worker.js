@@ -46,10 +46,76 @@ export class Store {
   }
 }
 
+// ---- Roundnet Ranking Report sync (Nathan's page, https://roundweb.github.io/roundnet-rankings/) ----
+// The same calls jsonblob.com took, which the page used before:
+//   POST /roundnet/blob        body: the page's sync JSON  -> 201, Location: /roundnet/blob/<id>
+//   GET  /roundnet/blob/<id>                                -> that JSON, or 404
+//   PUT  /roundnet/blob/<id>   body: the page's sync JSON  -> 200; 404 if it doesn't exist, except "jb..." ids
+//                                                             (an old jsonblob link carried over), which it creates
+// The id is the secret (32 random hex characters). Each sync link is its own Durable Object (SyncStore),
+// apart from the widget relay's storage; nothing here can read or write the relay's feeds or keys.
+const RN_ORIGINS = new Set(["https://roundweb.github.io", "http://localhost:4895", "http://127.0.0.1:4895"]);
+const RN_MAX = 1000000;   // the page trims its history to stay under 900 KB
+const RN_ID = /^([0-9a-f]{32}|jb[\w-]{6,78})$/;
+
+export class SyncStore {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(req) {
+    if (req.method === "PUT") {
+      const create = req.headers.get("x-create") === "1";
+      if (!create && (await this.ctx.storage.get("at")) === undefined) return new Response("none", { status: 404 });
+      await this.ctx.storage.put({ v: await req.text(), at: Date.now() });
+      return new Response("ok");
+    }
+    const v = await this.ctx.storage.get("v");
+    return v === undefined ? new Response("none", { status: 404 }) : new Response(v);
+  }
+}
+
+async function roundnet(req, env, parts) {
+  const origin = req.headers.get("origin") || "";
+  const cors = {
+    "access-control-allow-origin": RN_ORIGINS.has(origin) ? origin : "https://roundweb.github.io",
+    "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+    "access-control-allow-headers": "content-type, accept",
+    "access-control-expose-headers": "Location, X-jsonblob-id",
+    "access-control-max-age": "86400", "vary": "Origin",
+  };
+  const out = (body, status = 200, extra = {}) => new Response(typeof body === "string" ? body : JSON.stringify(body), {
+    status, headers: { ...cors, "content-type": "application/json", "cache-control": "no-store", ...extra } });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (parts[1] !== "blob" || parts.length > 3) return out({ error: "not found" }, 404);
+  const id = parts[2];
+  const obj = k => env.SYNC.get(env.SYNC.idFromName(k));
+  if (id && !RN_ID.test(id)) return out({ error: "not found" }, 404);
+
+  if (req.method === "GET" && id) {
+    const r = await obj(id).fetch("https://sync/");
+    return r.status === 200 ? out(await r.text()) : out({ error: "not found" }, 404);
+  }
+  if ((req.method === "POST" && !id) || (req.method === "PUT" && id)) {
+    if (!RN_ORIGINS.has(origin)) return out({ error: "only from the Roundnet page" }, 403);
+    const body = await req.text();
+    if (new TextEncoder().encode(body).length > RN_MAX) return out({ error: "too big" }, 413);
+    let o;
+    try { o = JSON.parse(body); } catch { return out({ error: "not json" }, 400); }
+    if (!o || o.app !== "roundnets-rankings") return out({ error: "not a Roundnet sync" }, 400);
+    if (req.method === "POST") {
+      const nid = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+      await obj(nid).fetch("https://sync/", { method: "PUT", body, headers: { "x-create": "1" } });
+      return out({ id: nid }, 201, { Location: `/roundnet/blob/${nid}`, "X-jsonblob-id": nid });
+    }
+    const r = await obj(id).fetch("https://sync/", { method: "PUT", body, headers: { "x-create": id.startsWith("jb") ? "1" : "0" } });
+    return r.status === 200 ? out({ ok: true }) : out({ error: "not found" }, 404);
+  }
+  return out({ error: "not found" }, 404);
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const parts = url.pathname.split("/").filter(Boolean);
+    if (parts[0] === "roundnet") return roundnet(req, env, parts);
     const store = env.STORE.get(env.STORE.idFromName("main"));
 
     if (req.method === "POST" && parts[0] === "push" && FEEDS.has(parts[1])) {
