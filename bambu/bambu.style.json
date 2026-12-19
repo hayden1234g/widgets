@@ -13,20 +13,20 @@
     "track": "#FF2C3246"
   },
   "size": {
-    "task": 0.075,
-    "pct": 0.14,
-    "label": 0.072,
-    "line": 0.062,
-    "extra": 0.055,
+    "task": 0.07,
+    "pct": 0.13,
+    "label": 0.068,
+    "line": 0.058,
+    "extra": 0.05,
     "gap": 0.03,
     "pic": 0.62,
     "bar": 0.03,
     "corner": 0.11,
     "margin_x": 0.06,
-    "margin_top": 0.06,
+    "margin_top": 0.04,
     "margin_bottom": 0.06,
     "fit_height": 2.0,
-    "upd": 0.045
+    "upd": 0.042
   },
   "show": {
     "pic": 0,
@@ -40,17 +40,5 @@
     "no_job": "No print job",
     "updated": "Updated "
   },
-  "tap_url": "android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end",
-  "tall": {
-    "pct": 0.17,
-    "label": 0.07,
-    "task": 0.07,
-    "line": 0.055,
-    "extra": 0.05,
-    "pic": 0.45,
-    "pic_max_w": 0.46,
-    "margin_top": 0.08,
-    "margin_bottom": 0.09,
-    "no_pic_gap": 0.3
-  }
+  "tap_url": "android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end"
 }
