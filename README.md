@@ -73,7 +73,7 @@ integration's *Print snapshot* (a camera still) if that entity works and its int
 `relay/worker.js` also serves sync for Nathan's Roundnet Ranking Report (https://roundweb.github.io/roundnet-rankings/)
 at `https://widgets.hayden1234g.workers.dev/roundnet/blob`, in place of jsonblob.com. Same calls jsonblob took:
 `POST /roundnet/blob` makes a link (201 + `Location`), `GET`/`PUT /roundnet/blob/<id>` read and save it. The id
-(32 random hex characters) is the only key, so the link is private. Each link is its own Durable Object (`SyncStore`,
-migration `v2`), apart from the relay's feeds and keys. Writes are accepted only from the Roundnet page's origin and
+(32 random hex characters) is the only key, so the link is private. Links are kept in the relay's Durable Object under `rn/<id>`
+keys (no new class, so no migration); the sync routes only touch `rn/` keys. Writes are accepted only from the Roundnet page's origin and
 must be the page's own JSON (`app: "roundnets-rankings"`, under 1 MB). Old jsonblob links become `jb<old id>` and are
 copied over by the first device that opens one.
