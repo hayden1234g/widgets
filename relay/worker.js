@@ -32,6 +32,16 @@ export class Store {
   constructor(ctx) { this.ctx = ctx; }
   async fetch(req) {
     const feed = new URL(req.url).pathname.slice(1);
+    if (feed.startsWith("rn/")) {   // Roundnet sync: the raw JSON, saved only if it exists or x-create says so
+      if (req.method === "PUT") {
+        if (req.headers.get("x-create") !== "1" && (await this.ctx.storage.get(feed)) === undefined)
+          return new Response("none", { status: 404 });
+        await this.ctx.storage.put(feed, await req.text());
+        return new Response("ok");
+      }
+      const v = await this.ctx.storage.get(feed);
+      return v === undefined ? new Response("none", { status: 404 }) : new Response(v);
+    }
     const isImg = feed.startsWith("img/");
     if (req.method === "PUT") {
       const v = isImg ? { at: Date.now(), type: req.headers.get("content-type"), bytes: await req.arrayBuffer() }
@@ -52,25 +62,12 @@ export class Store {
 //   GET  /roundnet/blob/<id>                                -> that JSON, or 404
 //   PUT  /roundnet/blob/<id>   body: the page's sync JSON  -> 200; 404 if it doesn't exist, except "jb..." ids
 //                                                             (an old jsonblob link carried over), which it creates
-// The id is the secret (32 random hex characters). Each sync link is its own Durable Object (SyncStore),
-// apart from the widget relay's storage; nothing here can read or write the relay's feeds or keys.
+// The id is the secret (32 random hex characters). Links are stored in the relay's Durable Object under
+// "rn/<id>" keys (no new Durable Object class, so no migration); the routes below only ever touch rn/ keys,
+// and the relay routes only touch their own feed names.
 const RN_ORIGINS = new Set(["https://roundweb.github.io", "http://localhost:4895", "http://127.0.0.1:4895"]);
 const RN_MAX = 1000000;   // the page trims its history to stay under 900 KB
 const RN_ID = /^([0-9a-f]{32}|jb[\w-]{6,78})$/;
-
-export class SyncStore {
-  constructor(ctx) { this.ctx = ctx; }
-  async fetch(req) {
-    if (req.method === "PUT") {
-      const create = req.headers.get("x-create") === "1";
-      if (!create && (await this.ctx.storage.get("at")) === undefined) return new Response("none", { status: 404 });
-      await this.ctx.storage.put({ v: await req.text(), at: Date.now() });
-      return new Response("ok");
-    }
-    const v = await this.ctx.storage.get("v");
-    return v === undefined ? new Response("none", { status: 404 }) : new Response(v);
-  }
-}
 
 async function roundnet(req, env, parts) {
   const origin = req.headers.get("origin") || "";
@@ -86,11 +83,11 @@ async function roundnet(req, env, parts) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (parts[1] !== "blob" || parts.length > 3) return out({ error: "not found" }, 404);
   const id = parts[2];
-  const obj = k => env.SYNC.get(env.SYNC.idFromName(k));
+  const store = env.STORE.get(env.STORE.idFromName("main"));
   if (id && !RN_ID.test(id)) return out({ error: "not found" }, 404);
 
   if (req.method === "GET" && id) {
-    const r = await obj(id).fetch("https://sync/");
+    const r = await store.fetch(`https://store/rn/${id}`);
     return r.status === 200 ? out(await r.text()) : out({ error: "not found" }, 404);
   }
   if ((req.method === "POST" && !id) || (req.method === "PUT" && id)) {
@@ -102,10 +99,10 @@ async function roundnet(req, env, parts) {
     if (!o || o.app !== "roundnets-rankings") return out({ error: "not a Roundnet sync" }, 400);
     if (req.method === "POST") {
       const nid = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
-      await obj(nid).fetch("https://sync/", { method: "PUT", body, headers: { "x-create": "1" } });
+      await store.fetch(`https://store/rn/${nid}`, { method: "PUT", body, headers: { "x-create": "1" } });
       return out({ id: nid }, 201, { Location: `/roundnet/blob/${nid}`, "X-jsonblob-id": nid });
     }
-    const r = await obj(id).fetch("https://sync/", { method: "PUT", body, headers: { "x-create": id.startsWith("jb") ? "1" : "0" } });
+    const r = await store.fetch(`https://store/rn/${id}`, { method: "PUT", body, headers: { "x-create": id.startsWith("jb") ? "1" : "0" } });
     return r.status === 200 ? out({ ok: true }) : out({ error: "not found" }, 404);
   }
   return out({ error: "not found" }, 404);
