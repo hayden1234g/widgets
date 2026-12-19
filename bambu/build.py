@@ -1,4 +1,4 @@
-"""Bambu printer widget (2 wide x 1 tall): the job's picture on the left (plate preview while printing,
+"""Bambu printer widget (2 wide x 1 tall; the picture is off by default): the job picture on the left (plate preview while printing,
 the camera still once it ends if the camera works), then the job name, the % and state in the state
 color, "1h 23m left · 3:23 PM" (or "Done 2:14 PM", "Printer offline"), the printer's error or the
 layer, and a progress bar. Tap refreshes, then opens Bambu Handy.
@@ -34,10 +34,8 @@ STATE_COLOR = (f'$if({S}="running" | {S}="prepare" | {S}="slicing" | {S}="init",
 BAR_COLOR = f'$if({st.off("filament")} | {F("fil")}="", {STATE_COLOR[1:-1]}, {F("fil")})$'
 SHOWS_PCT = f'{F("active")}="true" | {S}="finish" | {S}="failed"'
 FH = st("size.fit_height")
-# Two layouts. Wide (2x1-shaped): picture left, text and bar to its right. Tall (about 2x2 and taller): picture
-# top left with the big % and state beside it, then the job, time and layer across the full width, bar at the bottom.
-TALL = f'{Ht} > ({UNIT})/{FH}*1.4'
-WIDE_ONLY, TALL_ONLY = TALL, f'({TALL})=0'     # "hidden when" conditions
+# One 2x1 layout. Its parts sit directly on the root: KWGT only honors position offsets there, so
+# wrapping them in a layer (the old wide/tall switch) pushed the text off the left edge.
 
 
 def picture(size, title, anchor):
@@ -91,7 +89,7 @@ def stack(title, items, x, y):
                 position_offset_y=f"${y}$")
 
 
-# --- wide: everything in a 2x1-shaped band (BH tall), centred
+# Everything sits in a 2x1-shaped band (BH tall), centred
 ws = lambda k: st("size." + k)
 BH = f'if({Ht} < ({UNIT})/{FH}, {Ht}, ({UNIT})/{FH})'
 Y0 = f'(({Ht}) - ({BH}))/2'
@@ -103,31 +101,15 @@ w_status = bind({"internal_type": "StackLayerModule", "internal_title": "Percent
                  "config_stacking": "HORIZONTAL_BOTTOM", "viewgroup_items": [
                      bind(pct_text(ws), position_padding_right=U(st("size.gap"))), state_text(TW, ws)]})
 # Top row: job name, and "Updated 1:42 PM" (when the Pi last read the printer) on the right.
-w_upd = visible(f'{st.off("updated")} | {NODATA}',
+NOUPD = f'{st.off("updated")} | {NODATA} | {F("upd")}=""'
+w_upd = visible(NOUPD,
                 text(f'${st("text.updated")} + {F("upd")}$', U(ws("upd")), st.color("dim"), "Updated",
                      f"$({TW})*0.38$", text_align="RIGHT"), "Updated shown")
 w_top = {"internal_type": "StackLayerModule", "internal_title": "Job and updated", "config_stacking": "HORIZONTAL_BOTTOM",
-         "viewgroup_items": [job_text(f"if({st.off('updated')}, {TW}, ({TW})*0.62)", ws), w_upd]}
+         "viewgroup_items": [job_text(f"if({NOUPD}, {TW}, ({TW})*0.62)", ws), w_upd]}
 w_info = stack("Job", [w_top, visible(NODATA, w_status, "State line"), *detail_lines(TW, ws)],
                X, f'{Y0} + ({BH})*{st("size.margin_top")}')
 w_bar = bar_at(X, TW, f'{Y0} + ({BH})*{st("size.margin_bottom")}')
-wide = visible(WIDE_ONLY, {"internal_type": "OverlapLayerModule", "internal_title": "Wide layout",
-                           "viewgroup_items": [w_pic, w_info, w_bar]}, "Wide (2x1)")
-
-# --- tall
-ts = lambda k: st("tall." + k)
-TM = f'{Ht}*{st("tall.margin_top")}'
-TP = f'if({Ht}*{st("tall.pic")} < {Wd}*{st("tall.pic_max_w")}, {Ht}*{st("tall.pic")}, {Wd}*{st("tall.pic_max_w")})'
-TX = f'{Wd}*{MX} + if({NOPIC}, 0, {TP} + {UNIT}*{st("size.gap")})'
-TTW = f'{Wd}*(1 - {MX}) - ({TX})'
-FW = f'{Wd}*(1 - 2*{MX})'
-t_pic = bind(picture(TP, "Picture shown", "TOPLEFT"), position_offset_x=f"${Wd}*{MX}$", position_offset_y=f"${TM}$")
-t_side = stack("Percent and state", [pct_text(ts), visible(NODATA, state_text(TTW, ts), "State shown")], TX, TM)
-t_info = stack("Job", [job_text(FW, ts), *detail_lines(FW, ts)], f'{Wd}*{MX}',
-               f'{TM} + if({NOPIC}, ({UNIT})*{st("tall.no_pic_gap")}, {TP}) + ({UNIT})*{st("size.gap")}')
-t_bar = bar_at(f'{Wd}*{MX}', FW, f'{Ht}*{st("tall.margin_bottom")}')
-tall = visible(TALL_ONLY, {"internal_type": "OverlapLayerModule", "internal_title": "Tall layout",
-                           "viewgroup_items": [t_pic, t_side, t_info, t_bar]}, "Tall (2x2)")
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
 
@@ -186,7 +168,7 @@ if __name__ == "__main__":
         {"bx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "bambu?key=" + READ_KEY},
          "bi": {"index": 1, "type": "TEXT", "title": "Relay picture (private key, don't share)", "value": RELAY + "img/bambu/" + READ_KEY + "/"},
          "st": {"index": 2, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
-        [card, wide, tall],
+        [card, w_pic, w_info, w_bar],
         # tap: refresh the numbers from the relay (works on any network), then open Bambu Handy
         [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
          {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
