@@ -1,5 +1,5 @@
-"""Hoops matchup widget (1 wide x 2 tall): this week's projected categories won on top (or the chance to
-win, style `top` = "win"), then the 9 categories as
+"""Hoops matchup widget (1 wide x 2 tall): this week's projected categories won on top (any feed field,
+picked live by the style's `top`), then the 9 categories as
 colored rows (green = likely, amber = swing, red = unlikely) with the odds. Tap opens Hoops Assistant.
 
 Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Hoops' /api/widget every
@@ -48,14 +48,12 @@ def row(i):
                 position_padding_bottom=f'${Ht}*{st("size.row_gap")}$')
 
 
-# Top number: projected categories won (the feed's `expected`, e.g. 5.4 of 9), or the win chance when the
-# style's `top` is "win". Green when it points to a win (more than 4.5 cats, or 50%+).
-WIN_MODE = f'{st("top")}="win"'
-GOOD, BAD = st("colors.win_good"), st("colors.win_bad")
-win = text(f'$if({NODATA}, "–", {WIN_MODE}, {F("win")} + {st("text.win_suffix")}, '
-           f'{F("expected")} + {st("text.cats_suffix")})$', f'${Wd}*{st("size.win")}$',
-           f'$if({WIN_MODE}, if({F("win")} >= 50, {GOOD}, {BAD}), {F("expected")} > 4.5, {GOOD}, {BAD})$',
-           "Top number",
+# Top number: whichever feed field the style's `top.field` names (default `expected`, the projected categories
+# won, e.g. 5.4 of 9; `win` = chance to win in %), plus `top.suffix`. Green above `top.good_above`.
+# All three are live from the style file, so switching what the number shows never needs a re-import.
+TOP = f'wg(gv(hx), json, "." + {st("top.field")})'
+win = text(f'$if({NODATA}, "–", {TOP} + {st("top.suffix")})$', f'${Wd}*{st("size.win")}$',
+           f'$if({TOP} > {st("top.good_above")}, {st("colors.win_good")}, {st("colors.win_bad")})$', "Top number",
            f"${ROW_W}$", text_align="CENTER")
 sub = visible(st.off("sub"), text(
     f'$if({NODATA}, {st("text.offline")}, {F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", '
@@ -95,7 +93,7 @@ def thumbnail(w=1024, h=1024, aspect=2.0):
     FONT = next((f for f in ("arial.ttf", "DejaVuSans.ttf") if _has_font(f)), "arial.ttf")
     font = lambda px: ImageFont.truetype(FONT, int(px))
     cx, y = x0 + cw / 2, y0 + ch * s["margin_top"]
-    d.text((cx, y), "5.4" if st.get("top") != "win" else "63%", fill=rgb(c["win_good"]), font=font(cw * s["win"]), anchor="mt"); y += cw * s["win"] * 1.18
+    d.text((cx, y), "5.4" if st.get("top.field") == "expected" else "63%", fill=rgb(c["win_good"]), font=font(cw * s["win"]), anchor="mt"); y += cw * s["win"] * 1.18
     d.text((cx, y), "5 likely · 2 swing", fill=rgb(c["sub"]), font=font(cw * s["sub"]), anchor="mt")
     y += cw * s["sub"] * 1.18
     rh = (ch * (1 - s["margin_top"] - s["margin_bottom"]) - cw * (s["win"] + s["sub"]) * 1.18) / 9 - ch * s["row_gap"]
