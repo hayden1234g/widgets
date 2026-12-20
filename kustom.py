@@ -13,6 +13,8 @@ KWGT format notes (KWGT 3.82, see github.com/sohambagchi/SKILLS kustom docs and 
 - config_visible exists only on layers (Overlap/Stack), so wrap text/shapes to hide them.
 - position_offset_* only works on root children; inside groups use padding.
 - Touch: only SINGLE_TAP fires; OPEN_LINK's url is a formula (so the tap target can be live too).
+  To open another app use LAUNCH_APP (`launch_app()` below): an OPEN_LINK to android-app://<package> did
+  nothing on Hayden's phone, so he had to re-pick "Launch App" by hand after every import.
 """
 import json
 import time
@@ -85,6 +87,15 @@ def rect(title, w, h, corners, color, **extra):
     return bind({"internal_type": "ShapeModule", "internal_title": title, "shape_type": "RECT",
                  "shape_width": 300, "shape_height": 100, "shape_corners": 20, "paint_color": "#FF222222",
                  **extra}, shape_width=w, shape_height=h, shape_corners=corners, paint_color=color)
+
+
+def launch_app(package, label):
+    """Tap event that opens an app's launcher screen (KWGT's "Launch App" action), by package name.
+    No activity name is needed: Android picks the package's MAIN/LAUNCHER activity."""
+    from urllib.parse import quote
+    return {"type": "SINGLE_TAP", "action": "LAUNCH_APP",
+            "intent": ("intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;"
+                       f"package={package};S.org.kustom.intent.label={quote(label)};end")}
 
 
 def write_kwgt(out: Path, title, description, globals_list, items, events, thumb_jpeg: bytes, features=""):
