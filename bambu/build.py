@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent))
-from kustom import Style, unit, bind, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
+from kustom import Style, unit, bind, launch_app, text, visible, rect, write_kwgt, check, jpeg  # noqa: E402
 
 RELAY = "https://widgets.hayden1234g.workers.dev/"
 READ_KEY = (HERE.parent / "relay" / "read.key").read_text().strip()
@@ -171,7 +171,7 @@ if __name__ == "__main__":
         [card, w_pic, w_info, w_bar],
         # tap: refresh the numbers from the relay (works on any network), then open Bambu Handy
         [{"type": "SINGLE_TAP", "action": "KUSTOM_ACTION", "kustom_action": "TEXT_UPDATE"},
-         {"type": "SINGLE_TAP", "action": "OPEN_LINK", "url": f'${st("tap_url")}$'}],
+         launch_app("bbl.intl.bambulab.com", "Bambu Handy")],
         jpeg(thumbnail()), features="DOWNLOAD")
     print("formulas checked:", check(preset))
     thumbnail().save(HERE / "preview.png")

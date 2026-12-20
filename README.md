@@ -66,7 +66,7 @@ integration's *Print snapshot* (a camera still) if that entity works and its int
 | `size.*` | Fractions of the widget's width: `task`, `pct`, `label`, `line`, `extra` (error/layer), `gap`, `bar`, `corner`; `pic` = picture size as a fraction of the height; margins `margin_x`, `margin_top`, `margin_bottom` |
 | `show.*` | `1`/`0`: `pic`, `layer`, `bar`, `updated` ("Updated 1:42 PM" top right: when the Pi last read the printer), `filament` (bar in the filament's color while printing) |
 | `text.offline`, `text.no_job`, `text.updated` | Shown when there's no feed, or no job name |
-| `tap_url` | Where a tap goes. Default opens Bambu Handy with a launcher intent (`android-app://bbl.intl.bambulab.com#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`); the bare `android-app://bbl.intl.bambulab.com` did nothing on tap |
+| `tap_url` | Not used any more: a tap refreshes, then opens Bambu Handy with KWGT's Launch App action (baked into the `.kwgt`), because a link to the app did nothing on the phone |
 
 ## Roundnet sync (same Worker, separate storage)
 
