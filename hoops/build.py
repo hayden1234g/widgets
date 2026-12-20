@@ -1,4 +1,5 @@
-"""Hoops matchup widget (1 wide x 2 tall): this week's chance to win on top, then the 9 categories as
+"""Hoops matchup widget (1 wide x 2 tall): this week's projected categories won on top (any feed field,
+picked live by the style's `top`), then the 9 categories as
 colored rows (green = likely, amber = swing, red = unlikely) with the odds. Tap opens Hoops Assistant.
 
 Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Hoops' /api/widget every
@@ -47,8 +48,12 @@ def row(i):
                 position_padding_bottom=f'${Ht}*{st("size.row_gap")}$')
 
 
-win = text(f'$if({NODATA}, "–", {F("win")} + {st("text.win_suffix")})$', f'${Wd}*{st("size.win")}$',
-           f'$if({F("win")} >= 50, {st("colors.win_good")}, {st("colors.win_bad")})$', "Win chance",
+# Top number: whichever feed field the style's `top.field` names (default `expected`, the projected categories
+# won, e.g. 5.4 of 9; `win` = chance to win in %), plus `top.suffix`. Green above `top.good_above`.
+# All three are live from the style file, so switching what the number shows never needs a re-import.
+TOP = f'wg(gv(hx), json, "." + {st("top.field")})'
+win = text(f'$if({NODATA}, "–", {TOP} + {st("top.suffix")})$', f'${Wd}*{st("size.win")}$',
+           f'$if({TOP} > {st("top.good_above")}, {st("colors.win_good")}, {st("colors.win_bad")})$', "Top number",
            f"${ROW_W}$", text_align="CENTER")
 sub = visible(st.off("sub"), text(
     f'$if({NODATA}, {st("text.offline")}, {F("stale")}="true", "As of " + {F("relay_age_min")} + "m ago", '
@@ -64,6 +69,15 @@ stack = bind({"internal_type": "StackLayerModule", "internal_title": "Matchup", 
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
 
 
+def _has_font(name):
+    from PIL import ImageFont
+    try:
+        ImageFont.truetype(name, 10)
+        return True
+    except OSError:
+        return False
+
+
 def thumbnail(w=1024, h=1024, aspect=2.0):
     from PIL import Image, ImageDraw, ImageFont
     c, s = st.get("colors"), st.get("size")
@@ -76,9 +90,10 @@ def thumbnail(w=1024, h=1024, aspect=2.0):
     cw = ch / aspect
     x0, y0 = (w - cw) / 2, (h - ch) / 2
     d.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=cw * s["corner"], fill=rgb(c["card"]))
-    font = lambda px: ImageFont.truetype("arial.ttf", int(px))
+    FONT = next((f for f in ("arial.ttf", "DejaVuSans.ttf") if _has_font(f)), "arial.ttf")
+    font = lambda px: ImageFont.truetype(FONT, int(px))
     cx, y = x0 + cw / 2, y0 + ch * s["margin_top"]
-    d.text((cx, y), "63%", fill=rgb(c["win_good"]), font=font(cw * s["win"]), anchor="mt"); y += cw * s["win"] * 1.18
+    d.text((cx, y), "5.4" if st.get("top.field") == "expected" else "63%", fill=rgb(c["win_good"]), font=font(cw * s["win"]), anchor="mt"); y += cw * s["win"] * 1.18
     d.text((cx, y), "5 likely · 2 swing", fill=rgb(c["sub"]), font=font(cw * s["sub"]), anchor="mt")
     y += cw * s["sub"] * 1.18
     rh = (ch * (1 - s["margin_top"] - s["margin_bottom"]) - cw * (s["win"] + s["sub"]) * 1.18) / 9 - ch * s["row_gap"]
@@ -97,7 +112,7 @@ def thumbnail(w=1024, h=1024, aspect=2.0):
 
 if __name__ == "__main__":
     preset = write_kwgt(
-        HERE / "hoops.kwgt", "Hoops matchup", "This week's 9 category odds from Hoops Assistant; tap opens it",
+        HERE / "hoops.kwgt", "Hoops matchup", "This week's projected categories and 9 category odds from Hoops Assistant; tap opens it",
         {"hx": {"index": 0, "type": "TEXT", "title": "Relay feed (private key, don't share)", "value": RELAY + "hoops?key=" + READ_KEY},
          "st": {"index": 1, "type": "TEXT", "title": "Style URL (edit the file on GitHub)", "value": st.url}},
         [card, stack],

@@ -32,6 +32,11 @@
     "win_suffix": "%",
     "offline": "Hoops offline"
   },
+  "top": {
+    "field": "expected",
+    "suffix": "",
+    "good_above": 4.5
+  },
   "tap_url": "https://homeassistant.taile46841.ts.net",
   "tap_mode": "anywhere"
 }
