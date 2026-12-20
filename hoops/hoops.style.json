@@ -30,8 +30,10 @@
   },
   "text": {
     "win_suffix": "%",
+    "cats_suffix": "",
     "offline": "Hoops offline"
   },
+  "top": "cats",
   "tap_url": "https://homeassistant.taile46841.ts.net",
   "tap_mode": "anywhere"
 }
