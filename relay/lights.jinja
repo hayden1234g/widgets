@@ -1,0 +1,55 @@
+{#- Light dashboard feed for the widget relay (lights/ widget). push.sh sends this to Home Assistant's
+    /api/template, which fills in each light's state and returns the feed JSON.
+    THE ROOM LIST IS HERE: edit it on GitHub and the Pi picks it up within 10 minutes, no re-import.
+    Up to 8 lights a room (the widget has 8 tiles); any number of rooms. A light can be a group
+    (light.living_room_ceiling) or a switch. Names are what the tile shows.
+    Keep it free of double quotes and backslashes: push.sh wraps it in JSON without escaping. -#}
+{%- set rooms = [
+  {'name': 'Living Room', 'lights': [
+    ['light.living_room_ceiling', 'Ceiling'], ['light.living_room_fan', 'Fan'],
+    ['light.living_room_love_seat_lamp', 'Love Seat'], ['light.living_room_corner_lamp', 'Corner'],
+    ['light.living_room_front_door_lamp', 'Front Door'], ['light.standing_lamp', 'Standing'],
+    ['light.living_room_tv_strip', 'TV Strip']]},
+  {'name': 'Bedroom', 'lights': [
+    ['light.bedroom_ceiling', 'Ceiling'], ['light.nanoleaf_a19_9fc', 'Lamp L'],
+    ['light.nanoleaf_a19_026', 'Lamp R'], ['light.nanoleaf_a19_119', 'Standing'],
+    ['light.h8022', 'Lantern'], ['light.essentials_holiday_string_lights', 'String Lights'],
+    ['light.nanoleaf_lines', 'Lines'], ['light.bedroom_atlas', 'Atlas']]},
+  {'name': 'Dining Room', 'lights': [
+    ['light.dining_ceiling', 'Ceiling'], ['light.dining_lamp', 'Lamp']]},
+  {'name': 'Outside', 'lights': [
+    ['light.h6006_8', 'Porch Light'], ['light.holiday_string_lights', 'Porch Strings'],
+    ['light.front_porch_nanoleaf_hsl_7f5', 'Little Tree'], ['light.holiday_string_lights_2', 'Big Tree']]},
+] -%}
+{%- set hex = '0123456789ABCDEF' -%}
+{%- macro hx(n) -%}{{- hex[(n // 16) % 16] ~ hex[n % 16] -}}{%- endmacro -%}
+{%- set out = namespace(rooms=[], all=',') -%}
+{%- for r in rooms -%}
+  {%- set rn = namespace(lights=[], on=0, ids=[]) -%}
+  {%- for l in r.lights[:8] -%}
+    {%- set e = l[0] -%}
+    {%- set s = states(e) -%}
+    {#- on 1, off 0, unavailable or missing -1 -#}
+    {%- set on = 1 if s == 'on' else 0 if s == 'off' else -1 -%}
+    {%- set rgb = state_attr(e, 'rgb_color') if on == 1 else none -%}
+    {%- set c = '' -%}{%- set ct = '' -%}
+    {%- if rgb and rgb | length == 3 -%}
+      {%- set rr = rgb[0] | int(0) -%}{%- set gg = rgb[1] | int(0) -%}{%- set bb = rgb[2] | int(0) -%}
+      {#- very dark colors are lifted so the dot still shows on the dark card -#}
+      {%- set rgbhex = hx(rr) ~ hx(gg) ~ hx(bb) if (rr * 0.3 + gg * 0.59 + bb * 0.11) > 40 else 'B0B4C0' -%}
+      {%- set c = '#FF' ~ rgbhex -%}{%- set ct = '#4D' ~ rgbhex -%}
+    {%- endif -%}
+    {%- set bri = state_attr(e, 'brightness') -%}
+    {%- set b = ((bri | int(0)) * 100 / 255) | round(0) | int if on == 1 and bri is not none else -1 -%}
+    {%- set rn.lights = rn.lights + [{'id': e, 'n': l[1], 'on': on, 'c': c, 'ct': ct, 'b': b}] -%}
+    {%- set rn.on = rn.on + (1 if on == 1 else 0) -%}
+    {%- if on >= 0 -%}{%- set rn.ids = rn.ids + [e] -%}{%- endif -%}
+    {%- set out.all = out.all ~ e ~ ',' -%}
+  {%- endfor -%}
+  {%- set ns2 = namespace(d={'name': r.name, 'on': rn.on, 't': rn.lights | length, 'ids': rn.ids | join(',')}) -%}
+  {%- for x in rn.lights -%}{%- set ns2.d = dict(ns2.d, **{('l' ~ loop.index0): x}) -%}{%- endfor -%}
+  {%- set out.rooms = out.rooms + [ns2.d] -%}
+{%- endfor -%}
+{%- set feed = namespace(d={'n': out.rooms | length, 'all': out.all, 'upd': now().strftime('%-I:%M %p'), 'pi_at': now().isoformat()}) -%}
+{%- for r in out.rooms -%}{%- set feed.d = dict(feed.d, **{('r' ~ loop.index0): r}) -%}{%- endfor -%}
+{{- feed.d | to_json -}}
