@@ -39,7 +39,7 @@
     "brightness": 1
   },
   "text": {
-    "loading": "Loading lights…",
+    "loading": "Loading…",
     "offline": "Offline",
     "on": "On",
     "off": "Off",
