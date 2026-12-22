@@ -6,6 +6,9 @@
 //   GET  /<feed>?key=<read key>                         -> the JSON + "relay_at", "relay_age_min", "stale"
 //   POST /push-img/<image>   same push key, body: a JPEG or PNG (the printer's finished-print picture)
 //   GET  /img/<image>?key=<read key>                    -> the picture (extra ?v= is ignored; it busts KWGT's cache)
+//   POST /cmd/lights?key=<control key>&do=<command>     a light tap from the lights widget, queued for the Pi
+//        (t:<entity> toggles one light, o:<entity>,<entity>,... turns those off)
+//   GET  /cmd/lights   header X-Push-Key                -> the queued commands, one per line (the queue is emptied)
 //
 // The keys are never in this public code: only their SHA-256 hashes are. The real keys live on the
 // Pi (push) and inside the widget files on the phone (read). Storage is one Durable Object, created
@@ -13,7 +16,12 @@
 
 const PUSH_HASH = "16c1b7af0db3ce434ca5f84eac9987fe83287a6f74a6b1218761e766690f2f1f";
 const READ_HASH = "cdcf95d6d785f3d54bcc19e1ff06f81f4c7cbeb5a7807e4ddd85c75ae5e4ecbf";
-const FEEDS = new Set(["hoops", "pd", "bambu"]);
+// The lights widget's own key, which can only queue light taps. The Pi still checks each light is on its room list.
+const CONTROL_HASH = "40ee95d7be2f87cf87136f01ec9967243951aac6693a856922845126cea82bc4";
+const FEEDS = new Set(["hoops", "pd", "bambu", "lights"]);
+const CMD_RE = /^(t:[a-z0-9_]+\.[a-z0-9_]+|o:[a-z0-9_]+\.[a-z0-9_]+(,[a-z0-9_]+\.[a-z0-9_]+){0,15})$/;
+const CMD_MAX = 20;         // queued commands kept
+const CMD_TTL = 60000;      // a tap the Pi hasn't picked up in a minute is dropped, so it can't fire late
 const IMAGES = new Set(["bambu"]);
 const MAX_IMG = 1000000;    // print pictures are ~20-300 KB
 const STALE_MIN = 30;       // older than this and the widget can say so
@@ -41,6 +49,17 @@ export class Store {
       }
       const v = await this.ctx.storage.get(feed);
       return v === undefined ? new Response("none", { status: 404 }) : new Response(v);
+    }
+    if (feed.startsWith("q/")) {     // command queue: POST adds one, DELETE takes them all
+      const q = (await this.ctx.storage.get(feed)) || [];
+      if (req.method === "POST") {
+        q.push({ at: Date.now(), cmd: await req.text() });
+        await this.ctx.storage.put(feed, q.slice(-CMD_MAX));
+        return new Response("ok");
+      }
+      if (q.length) await this.ctx.storage.delete(feed);
+      const fresh = q.filter(c => Date.now() - c.at < CMD_TTL).map(c => c.cmd);
+      return new Response(fresh.length ? fresh.join("\n") + "\n" : "", { headers: { "content-type": "text/plain" } });
     }
     const isImg = feed.startsWith("img/");
     if (req.method === "PUT") {
@@ -132,6 +151,22 @@ export default {
       if (bytes.byteLength > MAX_IMG) return json({ error: "too big" }, 413);
       await store.fetch(`https://store/img/${parts[1]}`, { method: "PUT", body: bytes, headers: { "content-type": type } });
       return json({ ok: true });
+    }
+
+    if (parts[0] === "cmd" && parts[1] === "lights" && parts.length === 2) {
+      if (req.method === "POST") {
+        if (await sha256(url.searchParams.get("key") || "") !== CONTROL_HASH) return json({ error: "bad key" }, 403);
+        // the command comes in the address (?do=); a form body (do=...) works too
+        let cmd = url.searchParams.get("do") || "";
+        if (!cmd) cmd = new URLSearchParams((await req.text()).slice(0, 2000)).get("do") || "";
+        if (!CMD_RE.test(cmd)) return json({ error: "bad command" }, 400);
+        await store.fetch("https://store/q/lights", { method: "POST", body: cmd });
+        return json({ ok: true });
+      }
+      if (req.method === "GET") {
+        if (await sha256(req.headers.get("x-push-key") || "") !== PUSH_HASH) return json({ error: "bad key" }, 403);
+        return store.fetch("https://store/q/lights", { method: "DELETE" });
+      }
     }
 
     // GET /img/<image>?key=<read key>, or /img/<image>/<read key>/<anything>.png: the key in the path, for

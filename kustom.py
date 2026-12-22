@@ -98,7 +98,7 @@ def launch_app(package, label):
                        f"package={package};S.org.kustom.intent.label={quote(label)};end")}
 
 
-def write_kwgt(out: Path, title, description, globals_list, items, events, thumb_jpeg: bytes, features=""):
+def write_kwgt(out: Path, title, description, globals_list, items, events, thumb_jpeg: bytes, features="", flows=None):
     preset = {
         "preset_info": {
             "title": title, "description": description, "author": "hayden1234g", "id": str(uuid.uuid4()),
@@ -108,6 +108,8 @@ def write_kwgt(out: Path, title, description, globals_list, items, events, thumb
         "preset_root": {"internal_type": "RootLayerModule", "globals_list": globals_list,
                         "internal_events": events, "viewgroup_items": items},
     }
+    if flows:
+        preset["preset_root"]["internal_flows"] = flows
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("preset.json", json.dumps(preset, ensure_ascii=False, indent=1))
         z.writestr("preset_thumb_portrait.jpg", thumb_jpeg)
@@ -134,6 +136,13 @@ def check(preset):
             chk(path + ".text", m["text_expression"])
         for e in m.get("internal_events", []):
             chk(path + ".url", e.get("url", ""))
+            chk(path + ".switch_text", e.get("switch_text", ""))
+        for f in m.get("internal_flows", []):
+            for a in f["a"] + f["t"]:
+                for k, v in a.get("params", {}).items():
+                    if not isinstance(v, str):
+                        bad.append((path, f["name"], k, v))
+                    chk(f"{path}.flow.{f['name']}.{k}", str(v))
         for c in m.get("viewgroup_items", []):
             walk(c, path + "/" + c.get("internal_title", "?"))
 

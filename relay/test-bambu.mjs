@@ -55,7 +55,8 @@ const ha = createServer(async (req, res) => {
 await new Promise(r => relay.listen(0, r)); await new Promise(r => ha.listen(0, r));
 const runPush = () => run("sh", [join(here, "push.sh")], { env: { ...process.env, ONCE: "1",
   RELAY_URL: `http://127.0.0.1:${relay.address().port}`, PUSH_KEY: "push-test", HA_TOKEN: "ha-test",
-  HA_URL: `http://127.0.0.1:${ha.address().port}`, HOOPS_KEY: "x" } });
+  HA_URL: `http://127.0.0.1:${ha.address().port}`, HOOPS_KEY: "x",
+  LIGHTS_TEMPLATE_URL: "file:///nonexistent", LIGHTS_TEMPLATE: join(dir, "no-lights.jinja") } });   // lights: see test-lights.mjs
 
 try {
   await runPush();

@@ -5,11 +5,20 @@
 # BAMBU_INTERVAL (default 60): the printer feed goes up this often; the other feeds every INTERVAL.
 # Bambu printer (optional, skipped until HA_TOKEN is set): HA_TOKEN = a Home Assistant long-lived access
 # token, HA_URL (default http://127.0.0.1:8123), BAMBU_TEMPLATE (default bambu.jinja next to this script).
+# Lights (also needs HA_TOKEN): every LIGHTS_POLL seconds (default 3) it picks up light taps queued at the relay
+# by the lights widget and carries them out in Home Assistant, then pushes fresh light states. The states also
+# go up every LIGHTS_INTERVAL seconds (default 60). The room list is in lights.jinja, downloaded from GitHub
+# (LIGHTS_TEMPLATE_URL) every 10 minutes, so editing it on GitHub needs nothing on the Pi.
 INTERVAL=${INTERVAL:-300}
 BAMBU_INTERVAL=${BAMBU_INTERVAL:-60}
 HA_URL=${HA_URL:-http://127.0.0.1:8123}
 BAMBU_TEMPLATE=${BAMBU_TEMPLATE:-$(dirname "$0")/bambu.jinja}
 LAST_PIC=""
+LIGHTS_POLL=${LIGHTS_POLL:-3}
+LIGHTS_INTERVAL=${LIGHTS_INTERVAL:-60}
+LIGHTS_TEMPLATE_URL=${LIGHTS_TEMPLATE_URL:-https://raw.githubusercontent.com/hayden1234g/widgets/main/relay/lights.jinja}
+LIGHTS_TEMPLATE=${LIGHTS_TEMPLATE:-${TMPDIR:-/tmp}/lights.jinja}
+LIGHTS_ALL=""     # every light on the room list (",light.a,light.b,"), from the last feed: taps for others are ignored
 
 log() { echo "$(date -u +%FT%TZ) $*"; }
 
@@ -44,7 +53,45 @@ push_bambu() {
     || log "bambu: picture push failed"
 }
 
-next_all=0
+ha() {  # ha <path>, JSON body on stdin
+  curl -fsS -m 15 -X POST -H "Authorization: Bearer $HA_TOKEN" -H "content-type: application/json" \
+    --data-binary @- "$HA_URL$1"
+}
+
+push_lights() {
+  [ -s "$LIGHTS_TEMPLATE" ] || { log "lights: no template"; return; }
+  tpl=$(tr '\n\r\t' '   ' < "$LIGHTS_TEMPLATE")
+  body=$(printf '{"template":"%s"}' "$tpl" | ha /api/template) || { log "lights: Home Assistant failed"; return; }
+  LIGHTS_ALL=$(printf '%s' "$body" | sed -n 's/.*"all": *"\([^"]*\)".*/\1/p')
+  printf '%s' "$body" | send lights
+}
+
+get_lights_template() {  # newest room list from GitHub; keeps the last good copy if GitHub can't be reached
+  curl -fsS -m 20 -o "$LIGHTS_TEMPLATE.new" "$LIGHTS_TEMPLATE_URL" && [ -s "$LIGHTS_TEMPLATE.new" ] \
+    && mv "$LIGHTS_TEMPLATE.new" "$LIGHTS_TEMPLATE" || log "lights: template download failed"
+}
+
+listed() { case "$LIGHTS_ALL" in *",$1,"*) return 0 ;; esac; log "lights: $1 is not on the room list"; return 1; }
+
+run_light_cmds() {  # returns 0 if it did anything
+  cmds=$(curl -fsS -m 10 -H "X-Push-Key: $PUSH_KEY" "$RELAY_URL/cmd/lights") || return 1
+  [ -n "$cmds" ] || return 1
+  [ -n "$LIGHTS_ALL" ] || push_lights
+  for c in $cmds; do
+    ids=${c#?:}
+    case "$c" in
+      t:*) listed "$ids" && printf '{"entity_id":"%s"}' "$ids" | ha /api/services/homeassistant/toggle >/dev/null \
+             || log "lights: toggle $ids failed" ;;
+      o:*) list=""
+           for id in $(printf '%s' "$ids" | tr ',' ' '); do listed "$id" && list="$list\"$id\","; done
+           [ -n "$list" ] && printf '{"entity_id":[%s]}' "${list%,}" | ha /api/services/homeassistant/turn_off >/dev/null \
+             || log "lights: all off failed" ;;
+    esac
+  done
+  return 0
+}
+
+next_all=0; next_bambu=0; next_lights=0; next_tpl=0
 while true; do
   now=$(date +%s)
   if [ "$now" -ge "$next_all" ]; then
@@ -52,8 +99,16 @@ while true; do
     push pd "http://127.0.0.1:4816/api/widget"
     next_all=$((now + INTERVAL))
   fi
-  push_bambu
+  if [ -n "$HA_TOKEN" ]; then
+    [ "$now" -ge "$next_bambu" ] && { push_bambu; next_bambu=$((now + BAMBU_INTERVAL)); }
+    [ "$now" -ge "$next_tpl" ] && { get_lights_template; next_tpl=$((now + 600)); }
+    if run_light_cmds; then
+      sleep 1   # give the lights a moment to report their new state
+      next_lights=0
+    fi
+    [ "$(date +%s)" -ge "$next_lights" ] && { push_lights; next_lights=$(($(date +%s) + LIGHTS_INTERVAL)); }
+  fi
   [ -n "$ONCE" ] && break
-  # without a Home Assistant token there's no printer feed, so keep the old 5-minute pace
-  [ -n "$HA_TOKEN" ] && sleep "$BAMBU_INTERVAL" || sleep "$INTERVAL"
+  # without a Home Assistant token there's no printer or lights feed, so keep the old 5-minute pace
+  [ -n "$HA_TOKEN" ] && sleep "$LIGHTS_POLL" || sleep "$INTERVAL"
 done

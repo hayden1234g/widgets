@@ -1,0 +1,50 @@
+{
+  "colors": {
+    "card": "#E61B2033",
+    "title": "#FFF3F5FB",
+    "sub": "#FF9AA3B8",
+    "arrow": "#FFD4D9E8",
+    "dot_now": "#FFF3F5FB",
+    "dot_other": "#FF4A5270",
+    "tile_off": "#FF262C40",
+    "tile_on": "#4DFFD27A",
+    "lamp_on": "#FFFFD27A",
+    "lamp_off": "#FF4A5270",
+    "name_on": "#FFF3F5FB",
+    "name_off": "#FFB4BBCD",
+    "state_on": "#FFE6E9F2",
+    "state_off": "#FF7C849A",
+    "offline": "#FFF08A8A",
+    "alloff_bg": "#FF2C3246",
+    "alloff_text": "#FFF3F5FB"
+  },
+  "size": {
+    "header": 0.2,
+    "title": 0.085,
+    "sub": 0.05,
+    "name": 0.235,
+    "state": 0.2,
+    "lamp": 0.26,
+    "gap": 0.025,
+    "corner": 0.08,
+    "tile_corner": 0.2,
+    "margin_x": 0.045,
+    "margin_bottom": 0.045,
+    "fit": 0.75
+  },
+  "show": {
+    "dots": 1,
+    "count": 1,
+    "alloff": 1,
+    "brightness": 1
+  },
+  "text": {
+    "loading": "Loading…",
+    "offline": "Offline",
+    "on": "On",
+    "off": "Off",
+    "all_off": "All off",
+    "turning_off": "Turning off…",
+    "lights_on": " on"
+  }
+}
