@@ -20,8 +20,8 @@
   },
   "size": {
     "header": 0.2,
-    "title": 0.085,
-    "sub": 0.05,
+    "title": 0.09,
+    "sub": 0.055,
     "name": 0.235,
     "state": 0.2,
     "lamp": 0.26,
@@ -30,7 +30,11 @@
     "tile_corner": 0.2,
     "margin_x": 0.045,
     "margin_bottom": 0.045,
-    "fit": 0.75
+    "fit": 0.75,
+    "header_list": 0.22,
+    "list_name": 0.38,
+    "list_state": 0.32,
+    "list_lamp": 0.3
   },
   "show": {
     "dots": 1,
@@ -46,5 +50,6 @@
     "all_off": "All off",
     "turning_off": "Turning off…",
     "lights_on": " on"
-  }
+  },
+  "cols": 0
 }

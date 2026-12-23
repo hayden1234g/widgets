@@ -42,13 +42,17 @@ LOADING = 'gv(lj)=""'
 # ---- layout: header band, then a 2 x 4 grid of tiles
 MX = f'{Wd}*{st("size.margin_x")}'
 GAP = f'{Wd}*{st("size.gap")}'
-HH = f'{Ht}*{st("size.header")}'
-ROW1 = f'({HH})*0.56'
+# Grid (2 columns) or list (one light per row). Style `cols`: 1 or 2 forces one; 0 = list when the widget is
+# narrow (width under 0.6 x height), where two columns left room for about one letter of each name.
+ONE = f'if({st("cols")}=1, 1, {st("cols")}=2, 0, {Wd} < {Ht}*0.6)'
+HH = f'{Ht}*if({ONE}, {st("size.header_list")}, {st("size.header")})'
+ROW1 = f'({HH})*if({ONE}, 0.5, 0.56)'
 GY = HH
 GH = f'{Ht} - ({HH}) - {Ht}*{st("size.margin_bottom")}'
-TW = f'({Wd} - 2*({MX}) - ({GAP}))/{COLS}'
+SUB = f'{st("size.sub")}*if({ONE}, 1.3, 1)'       # the small header text, bigger in list mode
 ROWS = TILES // COLS
-TH = f'(({GH}) - {ROWS - 1}*({GAP}))/{ROWS}'
+TW = f'if({ONE}, {Wd} - 2*({MX}), ({Wd} - 2*({MX}) - ({GAP}))/{COLS})'
+TH = f'if({ONE}, (({GH}) - {TILES - 1}*({GAP}))/{TILES}, (({GH}) - {ROWS - 1}*({GAP}))/{ROWS})'
 
 
 def flow(fid, name, triggers, actions):
@@ -101,33 +105,36 @@ TITLE_TXT = (f'$if({LOADING}, {st("text.loading")}, {RP("name")}="", "No room " 
 title = {"internal_type": "OverlapLayerModule", "internal_title": "Room name (tap refreshes)", "position_anchor": "TOP",
          "internal_events": tap_flow("FLread01"), "viewgroup_items": [
              rect("Tap area", f"${Wd}*0.58$", f"${ROW1}$", "$0$", "#00000000"),
-             text(TITLE_TXT, U(st("size.title")), st.color("title"), "Room name", f"${Wd}*0.58$", text_align="CENTER")]}
+             text(TITLE_TXT, U(st("size.title") + f" * if({ONE}, 1.15, 1)"), st.color("title"), "Room name", f"${Wd}*0.58$", text_align="CENTER",
+                  text_family="kfile://org.kustom.provider/fonts/Roboto-Bold.ttf")]}
 
 OFFING = 'tc(cut, gv(busy), 2)="o:"'
 COUNT_TXT = (f'$if({LOADING}, "", {OFFING}, {st("text.turning_off")}, '
              f'gv(lj)!="" & tc(json, gv(lj), ".stale")="true", "As of " + tc(json, gv(lj), ".relay_age_min") + "m ago", '
              f'{RP("on")} + " of " + {RP("t")} + {st("text.lights_on")})$')
 count = visible(f'{st.off("count")} | {LOADING}',
-                text(COUNT_TXT, U(st("size.sub")), st.color("sub"), "Lights on", f"${Wd}*0.4$"),
+                text(COUNT_TXT, U(SUB), st.color("sub"), "Lights on", f"${Wd}*0.4$"),
                 "Lights on shown", position_anchor="TOPLEFT")
 # one dot per room (up to 8), the room shown in white
 DOTS = "$" + " + ".join(f'if({k} < {NROOMS}, if({k} = ({R}), "[c=" + {st("colors.dot_now")} + "]●[/c]", '
                         f'"[c=" + {st("colors.dot_other")} + "]●[/c]"), "")' for k in range(8)) + "$"
 dots = visible(f'{st.off("dots")} | {LOADING} | {NROOMS} <= 1',
-               text(DOTS, U(st("size.sub")), st.color("dot_other"), "Room dots", text_align="CENTER"),
+               text(DOTS, U(SUB), st.color("dot_other"), "Room dots", text_align="CENTER"),
                "Room dots shown", position_anchor="TOP")
 alloff = visible(f'{st.off("alloff")} | {LOADING} | {RP("on")} < 1', {
     "internal_type": "OverlapLayerModule", "internal_title": "All off", "position_anchor": "TOPRIGHT",
     "internal_events": tap_flow("FLcmd001", f'$"o:" + {RP("ids")}$'), "viewgroup_items": [
-        rect("Button", f"${Wd}*0.24$", U(st("size.sub") + " * 2"), U(st("size.sub")), st.color("alloff_bg")),
-        text(f'${st("text.all_off")}$', U(st("size.sub")), st.color("alloff_text"), "All off text")]},
+        rect("Button", f"${Wd}*if({ONE}, 0.32, 0.24)$", U(SUB + " * 2"), U(SUB), st.color("alloff_bg")),
+        text(f'${st("text.all_off")}$', U(SUB), st.color("alloff_text"), "All off text")]},
     "All off shown", position_anchor="TOPRIGHT")
-SUB_Y = f'({ROW1}) + (({HH}) - ({ROW1}) - ({UNIT})*{st("size.sub")}*2)/2'
+SUB_Y = f'if({ONE}, {ROW1}, ({ROW1}) + (({HH}) - ({ROW1}) - ({UNIT})*({SUB})*2)/2)'
+DOTS_Y = f'if({ONE}, ({ROW1}) + ({UNIT})*({SUB})*2.25, ({SUB_Y}) + ({UNIT})*({SUB})*0.5)'
 
 
 # ---- tiles
 def tile(i):
     col, row = i % COLS, i // COLS
+    LIST = f'({ONE})=1'
     ID = LP(i, "id")
     RAW = LP(i, "on")
     ON = f'if(gv(busy)="t:" + {ID}, if({RAW}=1, 0, 1), {RAW})'   # flips at once while the tap is on its way
@@ -139,13 +146,21 @@ def tile(i):
              f'if({st.off("brightness")} | {B} < 0 | gv(busy)="t:" + {ID}, {st("text.on")}, {B} + "%"), {st("text.off")})$')
     state_color = f'$if({RAW}=-1, {st("colors.offline")}, {ON}=1, {st("colors.state_on")}, {st("colors.state_off")})$'
     name_color = f'$if({ON}=1, {st("colors.name_on")}, {st("colors.name_off")})$'
-    pad = f'({TH})*0.22'
-    lamp_d = f'({TH})*{st("size.lamp")}'
-    txt_x = f'{pad} + {lamp_d} + ({TH})*0.18'
-    words = {"internal_type": "StackLayerModule", "internal_title": "Name and state", "config_stacking": "VERTICAL_LEFT",
-             "position_anchor": "CENTERLEFT", "viewgroup_items": [
-                 text(f'${LP(i, "n")}$', f'$({TH})*{st("size.name")}$', name_color, "Name", f"$({TW}) - ({txt_x}) - {pad}*0.5$"),
-                 text(state, f'$({TH})*{st("size.state")}$', state_color, "State")]}
+    pad = f'({TH})*if({LIST}, 0.3, 0.22)'
+    lamp_d = f'({TH})*if({LIST}, {st("size.list_lamp")}, {st("size.lamp")})'
+    txt_x = f'{pad} + {lamp_d} + ({TH})*if({LIST}, 0.3, 0.18)'
+    name = f'${LP(i, "n")}$'
+    # grid: name over state; list: name on the left, state on the right
+    words = visible(LIST, {
+        "internal_type": "StackLayerModule", "internal_title": "Name and state", "config_stacking": "VERTICAL_LEFT",
+        "position_anchor": "CENTERLEFT", "viewgroup_items": [
+            text(name, f'$({TH})*{st("size.name")}$', name_color, "Name", f"$({TW}) - ({txt_x}) - {pad}*0.5$"),
+            text(state, f'$({TH})*{st("size.state")}$', state_color, "State")]}, "Grid text", position_anchor="CENTERLEFT")
+    list_name = visible(f'({LIST})=0', text(name, f'$({TH})*{st("size.list_name")}$', name_color, "Name",
+                                           f"$({TW}) - ({txt_x}) - ({TH})*1.7$", position_anchor="CENTERLEFT"),
+                        "List name", position_anchor="CENTERLEFT")
+    list_state = visible(f'({LIST})=0', text(state, f'$({TH})*{st("size.list_state")}$', state_color, "State",
+                                            position_anchor="CENTERRIGHT"), "List state", position_anchor="CENTERRIGHT")
     box = {"internal_type": "OverlapLayerModule", "internal_title": f"Tile {i + 1}", "position_anchor": "TOPLEFT",
            # the tap sends "t:<light>" (an offline light just stays offline)
            "internal_events": tap_flow("FLcmd001", f'$"t:" + {ID}$'), "viewgroup_items": [
@@ -153,9 +168,11 @@ def tile(i):
                bind({"internal_type": "ShapeModule", "internal_title": "Lamp", "shape_type": "CIRCLE", "shape_width": 40,
                      "paint_color": "#FFFFFFFF", "position_anchor": "CENTERLEFT"},
                     shape_width=f"${lamp_d}$", paint_color=lamp, position_padding_left=f"${pad}$"),
-               bind(words, position_padding_left=f"${txt_x}$")]}
-    x = f'{MX} + {col}*(({TW}) + ({GAP}))'
-    y = f'{GY} + {row}*(({TH}) + ({GAP}))'
+               bind(words, position_padding_left=f"${txt_x}$"),
+               bind(list_name, position_padding_left=f"${txt_x}$"),
+               bind(list_state, position_padding_right=f"$({TH})*0.4$")]}
+    x = f'{MX} + if({LIST}, 0, {col}*(({TW}) + ({GAP})))'
+    y = f'{GY} + if({LIST}, {i}, {row})*(({TH}) + ({GAP}))'
     return at(visible(f'{LOADING} | {ID}=""', box, f"Tile {i + 1} shown", position_anchor="TOPLEFT"), x, y)
 
 
@@ -164,8 +181,8 @@ ITEMS = [card,
          at(arrow("‹", "FLprev01", "TOPLEFT", "Previous room"), MX, "0"),
          at(arrow("›", "FLnext01", "TOPRIGHT", "Next room"), MX, "0"),
          at(title, "0", "0"),
-         at(count, MX, SUB_Y + f' + ({UNIT})*{st("size.sub")}*0.5'),
-         at(dots, "0", SUB_Y + f' + ({UNIT})*{st("size.sub")}*0.5'),
+         at(count, MX, SUB_Y + f' + ({UNIT})*({SUB})*0.5'),
+         at(dots, "0", DOTS_Y),
          at(alloff, MX, SUB_Y),
          *[tile(i) for i in range(TILES)]]
 
