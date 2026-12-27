@@ -1,5 +1,5 @@
 """Productive Day widget (2 wide x 1 tall): today's points in the tier color, the tier name, "N to next
-tier", any must-dos still open, and the progress bar with the Decent / Productive / Great lines.
+tier", any must-dos still open, and the progress bar with the Decent / Productive / Great / Popped off lines.
 Tap opens Productive Day.
 
 Data: the widget relay (relay/worker.js on Cloudflare), which the Pi fills from Productive Day's
@@ -25,7 +25,8 @@ Wd, Ht = "si(rwidth)", "si(rheight)"
 MX = st("size.margin_x")
 NODATA = f'{F("date")}=""'
 T = F("tier")
-TIER_COLOR = (f'$if({T}="decent", {st("colors.decent")}, {T}="productive", {st("colors.productive")}, '
+# Popped off (2026-12-26): the feed sends tier "great" for old widgets and the real tier in tier_full
+TIER_COLOR = (f'$if({F("tier_full")}="popped", {st("colors.popped")}, {T}="decent", {st("colors.decent")}, {T}="productive", {st("colors.productive")}, '
               f'{T}="great", {st("colors.great")}, {T}="rest", {st("colors.rest")}, {st("colors.low")})$')
 BAR_W = f"{Wd}*(1 - 2*{MX})"
 
@@ -58,7 +59,7 @@ bar = visible(f'{st.off("bar")}', {
              position_anchor="CENTERLEFT"),
         rect("Fill", f'$if({NODATA}, 0, ({BAR_W})*{F("fill")}/100)$', U(st("size.bar")), U(f'{st("size.bar")}/2'),
              TIER_COLOR, position_anchor="CENTERLEFT"),
-        tick("decent"), tick("productive"), tick("great"),
+        tick("decent"), tick("productive"), tick("great"), tick("popped"),
     ]}, "Bar shown", position_anchor="BOTTOMLEFT")
 bar = bind(bar, position_offset_x=f"${Wd}*{MX}$", position_offset_y=f'${Ht}*{st("size.margin_bottom")}$')
 card = rect("Card", f"${Wd}$", f"${Ht}$", f'${Wd}*{st("size.corner")}$', st.color("card"), position_anchor="CENTER")
